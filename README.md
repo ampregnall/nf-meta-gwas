@@ -132,7 +132,15 @@ nextflow run main.nf -stub -profile test
 nextflow run main.nf -stub -profile test -params-file tests/stub/core.json
 ```
 
-To also check that every phenotype gets its reports and nothing is published, run `tests/stub/check.sh`. To check where every result is published, run `tests/stub/check_outputs.sh`, which publishes stub files to a temporary folder. If you add, rename, or move an output on purpose, update `tests/stub/expected_outputs_*.txt`. CI runs lint, these checks, the parameter checks, and the R tests on every pull request.
+To also check that every phenotype gets its reports and nothing is published, run `tests/stub/check.sh`. To check where every result is published, run `tests/stub/check_outputs.sh`, which publishes stub files to a temporary folder. If you add, rename, or move an output on purpose, update `tests/stub/expected_outputs_*.txt`. CI runs lint, these checks, the parameter checks, and the tests below on every pull request.
+
+The tests in `tests/R` and `tests/python` check the calculations, using made-up data with known answers. CI runs them in the production containers. To run them yourself, you need the same packages:
+
+```bash
+Rscript -e 'testthat::test_dir("tests/R", stop_on_failure = TRUE)'
+python -m pytest tests/python
+```
+
 
 This checks how the processes connect, not the analysis results. The `test` profile runs locally and doesn't publish outputs. Always use it with `-stub`, and don't combine it with `voltron`.
 

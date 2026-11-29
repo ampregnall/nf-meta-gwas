@@ -57,8 +57,10 @@ else:
     df["END"] = df["POS"] + 500_000
     # Cluster overlapping windows into loci
     df = genome_cluster(df, distance=0, cluster_col="LOCUS")
-    # Lead variant per locus (minimum P)
-    lead_per_locus = df.loc[df.groupby("LOCUS")["P"].idxmin()][
+    # Lead variant per locus. Use |Z| instead of P, because P is 0 for every
+    # very strong signal, and a tie would just keep the first one.
+    df["ABS_Z"] = (df["BETA"] / df["SE"]).abs()
+    lead_per_locus = df.loc[df.groupby("LOCUS")["ABS_Z"].idxmax()][
         ["LOCUS", "POS", "EA", "NEA", "BETA", "SE", "P", "GENE"]
     ]
     # Locus-level summary

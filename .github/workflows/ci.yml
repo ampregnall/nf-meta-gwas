@@ -58,8 +58,30 @@ jobs:
           persist-credentials: false
 
       # Run in the same image as the pipeline's R processes
-      - name: Credible set tests
+      - name: Fine-mapping and meta-analysis tests
         run: >
           docker run --rm -v "$GITHUB_WORKSPACE:/repo:ro" -w /repo
           ghcr.io/ampregnall/nf-meta-gwas/meta-analysis:latest
-          Rscript -e 'testthat::test_file("tests/R/test_credsets.R", stop_on_failure = TRUE)'
+          Rscript -e 'cat("arrow", as.character(packageVersion("arrow")), "\n");
+          testthat::test_dir("tests/R", reporter = "check", stop_on_failure = TRUE)'
+
+  python-tests:
+    name: Python tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+
+      # Run in the same image as the pipeline's Python processes. The image
+      # doesn't include pytest, so install it first.
+      - name: Locus, FLAMES, LDSC, and harmonization tests
+        run: >
+          docker run --rm -v "$GITHUB_WORKSPACE:/repo:ro" -w /repo
+          -e PYTHONDONTWRITEBYTECODE=1
+          ghcr.io/ampregnall/nf-meta-gwas/gwaslab:latest
+          sh -c 'python -m pip install -q --root-user-action=ignore pytest==8.4.2 &&
+          python -c "import gwaslab" &&
+          python -m pytest -q -p no:cacheprovider tests/python'

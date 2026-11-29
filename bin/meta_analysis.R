@@ -16,7 +16,9 @@ box::use(
     any_of,
     all_of, 
     rename,
-    everything
+    everything,
+    distinct,
+    left_join
   ],
   glue[glue],
   logger[log_info, log_warn],
@@ -75,7 +77,9 @@ N_COL <- "N"
 N_CASE_COL <- "N_CASE"
 N_CONTROL_COL <- "N_CONTROL"
 
-by_cols <- c(CHR_COL, POS_COL, RSID_COL, EA_COL, NEA_COL)
+# Don't group by rsID: it can differ or be missing between cohorts, which would
+# split one variant into several rows and leave its cohorts uncombined.
+by_cols <- c(CHR_COL, POS_COL, EA_COL, NEA_COL)
 eaf_n_col <- paste0("N_", EAF_COL) # temporary column for EAF weighting
 
 if (args$trait_type == "binary") {
@@ -109,13 +113,25 @@ unified_fields <- lapply(parquet_schema$fields, function(field) {
 unified_schema <- arrow::schema(unified_fields)
 ds <- arrow::open_dataset(parquet_files, schema = unified_schema)
 
-meta_results <- ds |>
+usable <- ds |>
   filter(.data[[CHR_COL]] == args$chr) |>
   filter(
     !is.na(.data[[BETA_COL]]),
     !is.na(.data[[SE_COL]]),
     .data[[SE_COL]] > 0
-  ) |>
+  )
+
+# One rsID per variant. If cohorts disagree, use the lowest number, so the
+# result doesn't depend on the order of the cohorts.
+rsids <- usable |>
+  filter(!is.na(.data[[RSID_COL]])) |>
+  select(all_of(c(by_cols, RSID_COL))) |>
+  distinct() |>
+  collect() |>
+  arrange(nchar(.data[[RSID_COL]]), .data[[RSID_COL]]) |>
+  distinct(across(all_of(by_cols)), .keep_all = TRUE)
+
+meta_results <- usable |>
   mutate(
     W = 1 / (.data[[SE_COL]])^2,
     B = .data[[BETA_COL]] * W,
@@ -142,6 +158,7 @@ meta_results <- ds |>
     .groups = "drop"
   ) |>
   collect() |>
+  left_join(rsids, by = by_cols) |>
   mutate(
     B_w = B,
     B = B / W,
@@ -162,7 +179,8 @@ meta_results <- ds |>
     Q_DF = pmax(N_CONTRIBUTIONS - 1L, 0L),
     Q_PVAL = stats::pchisq(Q, df = Q_DF, lower.tail = FALSE),
     Q_PVAL = if_else(Q_DF == 0L, 1, Q_PVAL),
-    I2 = if_else(Q > 0, pmax((Q - Q_DF) / Q, 0), 0)
+    # With one cohort, rounding can leave Q just above 0, which would give I2 = 1
+    I2 = if_else(Q_DF > 0L & Q > 0, pmax((Q - Q_DF) / Q, 0), 0)
   )
 
 if (nrow(meta_results) == 0) {
