@@ -9,7 +9,7 @@ process COLLECT_LEAD_VARIANTS {
     container 'ghcr.io/ampregnall/nf-meta-gwas/gwaslab:latest'
 
     input:
-        tuple(meta: Meta, lead_files: Bag<Path>)
+        tuple(meta: Meta, lead_files: List<Path>)
 
     output:
         locus_summary: Tuple<Meta, Path> = tuple(meta, file("*.locus_summary.txt"))
@@ -18,7 +18,7 @@ process COLLECT_LEAD_VARIANTS {
     def prefix = "${meta.phenotype}"
     """
     collect_lead_variants.py \
-      --inputs ${lead_files.join(' ')} \
+      --inputs ${lead_files.collect { f -> "${f}" }.join(' ')} \
       --phenotype ${meta.phenotype} \
       --output ${prefix}
     """

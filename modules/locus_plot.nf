@@ -24,7 +24,7 @@ process LOCUS_PLOT {
     """
     locus_plot.py \
         --locus_summary ${locus_summary} \
-        --sumstats ${sumstats_files.join(' ')} \
+        --sumstats ${sumstats_files.collect { f -> "${f}" }.join(' ')} \
         --phenotype ${meta.phenotype} \
         --gtf ${params.gtf} \
         --population_vcf_map '${vcf_map_json}'

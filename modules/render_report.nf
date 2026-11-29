@@ -33,7 +33,7 @@ process RENDER_REPORT {
 
     script:
     def prefix      = "${meta.phenotype}"
-    def credsetsArg = credsets ? "--credsets ${credsets.join(' ')}" : ""
+    def credsetsArg = credsets ? "--credsets ${credsets.collect { f -> "${f}" }.join(' ')}" : ""
     def vepFlag     = has_vep       ? "--has_vep"       : ""
     def hyprFlag    = has_hyprcoloc ? "--has_hyprcoloc" : ""
     def flamesFlag  = has_flames    ? "--has_flames"    : ""

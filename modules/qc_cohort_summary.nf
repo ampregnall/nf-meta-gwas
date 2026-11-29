@@ -21,7 +21,7 @@ process QC_COHORT_SUMMARY {
     qc_cohort_summary.py \
         --filter_stats ${filter_stats} \
         --ldsc_h2      ${ldsc_h2} \
-        --qc_summaries ${qc_summaries.join(' ')} \
+        --qc_summaries ${qc_summaries.collect { f -> "${f}" }.join(' ')} \
         --output       ${prefix}
     """
 

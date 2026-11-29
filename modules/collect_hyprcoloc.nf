@@ -8,7 +8,7 @@ process COLLECT_HYPRCOLOC {
     cpus 1
 
     input:
-        tuple(meta: Meta, result_files: Bag<Path>, failure_files: Bag<Path>)
+        tuple(meta: Meta, result_files: List<Path>, failure_files: List<Path>)
 
     output:
         results: Tuple<Meta, Path> = tuple(meta, file("*.hyprcoloc.tsv"))
@@ -17,8 +17,8 @@ process COLLECT_HYPRCOLOC {
     script:
     def prefix = "${meta.phenotype}"
     """
-    awk 'NR==1 || FNR>1' ${result_files.join(' ')}  > ${prefix}.hyprcoloc.tsv
-    awk 'NR==1 || FNR>1' ${failure_files.join(' ')} > ${prefix}.hyprcoloc.failures.tsv
+    awk 'NR==1 || FNR>1' ${result_files.collect { f -> "${f}" }.join(' ')}  > ${prefix}.hyprcoloc.tsv
+    awk 'NR==1 || FNR>1' ${failure_files.collect { f -> "${f}" }.join(' ')} > ${prefix}.hyprcoloc.failures.tsv
     """
 
     stub:

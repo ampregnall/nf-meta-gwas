@@ -25,7 +25,7 @@ process QC_CREDSET_SIZES {
     def prefix = "${meta.phenotype}"
     """
     qc_meta_gwas.py \
-        --credsets ${credset_files.join(' ')} \
+        --credsets ${credset_files.collect { f -> "${f}" }.join(' ')} \
         --phenotype ${meta.phenotype} \
         --output ${prefix}
     """

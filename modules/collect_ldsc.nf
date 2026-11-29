@@ -16,7 +16,7 @@ process COLLECT_LDSC_RESULTS {
     script:
     def prefix = "${meta.phenotype}"
     """
-    awk 'NR==1 || FNR>1' ${ldsc_files.join(' ')} > ${prefix}.ldsc_h2.txt
+    awk 'NR==1 || FNR>1' ${ldsc_files.collect { f -> "${f}" }.join(' ')} > ${prefix}.ldsc_h2.txt
     """
 
     stub:

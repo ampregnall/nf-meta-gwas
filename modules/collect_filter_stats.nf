@@ -16,7 +16,7 @@ process COLLECT_FILTER_STATS {
     script:
     def prefix = "${meta.phenotype}"
     """
-    awk 'NR==1 || FNR>1' ${filter_stats_files.join(' ')} > ${prefix}.filter_stats.txt
+    awk 'NR==1 || FNR>1' ${filter_stats_files.collect { f -> "${f}" }.join(' ')} > ${prefix}.filter_stats.txt
     """
 
     stub:

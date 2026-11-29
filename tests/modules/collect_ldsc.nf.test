@@ -52,4 +52,25 @@ nextflow_process {
             assert Result.rows(out)*.cohort == ['C1']
         }
     }
+
+    test("file names with special characters") {
+        when {
+            process {
+                """
+                input[0] = channel.of(tuple(
+                    record(phenotype: 'T1'),
+                    [
+                        file("${projectDir}/tests/data/text/cohort/T1-C1-eur.ldsc_h2.txt"),
+                        file("${projectDir}/tests/data/text/cohort/T1-C 3&4's-eur.ldsc_h2.txt")
+                    ]
+                ))
+                """
+            }
+        }
+        then {
+            assert process.success
+            def out = Result.one(process.out.ldsc_h2[0][1])
+            assert Result.rows(out)*.cohort == ['C1', 'C3']
+        }
+    }
 }

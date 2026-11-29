@@ -31,7 +31,7 @@ process ANNOTATE_LOCI {
     def prefix = "${meta.phenotype}"
     def pairs       = flames_populations.withIndex().collect { pop, i -> "${pop}=${flames_dirs[i]}" }
     def flamesArg   = pairs  ? "--flames ${pairs.join(' ')}" : ""
-    def credsetsArg = credsets ? "--credsets ${credsets.join(' ')}" : ""
+    def credsetsArg = credsets ? "--credsets ${credsets.collect { f -> "${f}" }.join(' ')}" : ""
     """
     annotate_loci.py \
         --locus_summary ${locus_summary} \
