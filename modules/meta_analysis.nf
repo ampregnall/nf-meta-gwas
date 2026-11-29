@@ -8,9 +8,7 @@ record Meta {
 
 process META_ANALYZE {
     cpus 1
-    clusterOptions { "-R \"rusage[mem=${48000 * task.attempt}]\"" }
-    maxRetries 4
-    errorStrategy { task.exitStatus in 137..140 ? 'retry' : 'finish' }
+    label 'mem_48'
     
     input:
         tuple(meta: Meta, sumstats: List<Path>, chrom: Integer)

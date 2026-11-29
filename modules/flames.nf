@@ -8,9 +8,7 @@ record Meta {
 
 process FLAMES {
     cpus 1
-    clusterOptions { "-R \"rusage[mem=${8000 * task.attempt}]\"" }
-    maxRetries 2
-    errorStrategy { task.exitStatus in 137..140 ? 'retry' : 'finish' }
+    label 'mem_8'
 
     input:
         tuple(

@@ -8,9 +8,7 @@ record Meta {
 
 process LDSC_CORRECTION {
     cpus 1
-    memory { 16.GB + (12.GB * (task.attempt - 1)) }
-    maxRetries 4
-    errorStrategy { task.exitStatus in 137..140 ? 'retry' : 'finish' }
+    label 'mem_16'
     input:
         tuple(meta: Meta, sumstats: Path)
     output:

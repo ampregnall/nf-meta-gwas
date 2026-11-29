@@ -7,7 +7,7 @@ record Meta {
 
 process PREPARE_FLAMES_INPUTS {
     cpus 1
-    clusterOptions "-R \"rusage[mem=8000]\""
+    label 'mem_8'
 
     input:
         tuple(meta: Meta, credset: Path)
