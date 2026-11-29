@@ -15,6 +15,8 @@ concurrency:
 
 env:
   NXF_ANSI_LOG: 'false'
+  # What get_image.sh compares with to decide whether to build an image
+  BASE: ${{ github.event_name == 'pull_request' && 'origin/main' || github.event.before }}
 
 jobs:
   nextflow:
@@ -47,15 +49,40 @@ jobs:
       - name: Published files
         run: tests/stub/check_outputs.sh
 
-  r-tests:
-    name: R tests
+  containers:
+    name: Container (${{ matrix.image }})
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        image: [gwaslab, meta-analysis, magma, pops, flames, reports]
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 0  # get_image.sh compares with main
+
+      - name: Get the image
+        run: tests/containers/get_image.sh ${{ matrix.image }}
+
+      - name: Check the image
+        run: tests/containers/check_image.sh ${{ matrix.image }}
+
+  r-tests:
+    name: R tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0  # get_image.sh compares with main
+
+      - name: Get the image
+        run: tests/containers/get_image.sh meta-analysis
 
       # Run in the same image as the pipeline's R processes
       - name: Fine-mapping and meta-analysis tests
@@ -68,12 +95,16 @@ jobs:
   python-tests:
     name: Python tests
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 60
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 0  # get_image.sh compares with main
+
+      - name: Get the image
+        run: tests/containers/get_image.sh gwaslab
 
       # Run in the same image as the pipeline's Python processes. The image
       # doesn't include pytest, so install it first.

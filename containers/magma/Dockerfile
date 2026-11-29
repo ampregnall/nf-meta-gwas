@@ -7,8 +7,9 @@ LABEL description="MAGMA gene-based analysis environment"
 # The static binary requires no additional shared libraries.
 COPY magma_v1.10_static.zip /tmp/magma.zip
 
+# Nextflow needs ps (procps) to collect task metrics
 RUN apt-get update && \
-    apt-get install -y --no-install-recommends unzip && \
+    apt-get install -y --no-install-recommends procps unzip && \
     cd /tmp && unzip magma.zip && \
     mv magma /usr/local/bin/magma && \
     chmod +x /usr/local/bin/magma && \
