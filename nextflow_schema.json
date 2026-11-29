@@ -15,11 +15,11 @@
                     "exists": true,
                     "schema": "assets/schema_input.json",
                     "mimetype": "text/csv",
-                    "description": "Samplesheet CSV: phenotype, trait_type, population, cohort, and optional col_overrides."
+                    "description": "Samplesheet CSV: phenotype, trait_type, population, cohort, and optional col_overrides and sumstats."
                 },
                 "raw_dir": {
                     "type": "string",
-                    "description": "Input folder. Files must be named <raw_dir>/<phenotype>/<cohort>-<phenotype>-<population>.sumstats.txt.gz.",
+                    "description": "Input folder for samplesheet rows with no sumstats path. Files must be named <raw_dir>/<phenotype>/<cohort>-<phenotype>-<population>.sumstats.txt.gz.",
                     "default": "data/raw"
                 },
                 "mac": {

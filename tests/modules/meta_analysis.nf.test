@@ -1,0 +1,108 @@
+// The expected values come from the planted variant in tests/data/make_fixtures.py:
+//   eur: beta 0.30 and 0.20, both SE 0.02 (weight 2500)
+//   afr: beta 0.10 and 0.20, both SE 0.05 (weight 400)
+nextflow_process {
+
+    name "META_ANALYZE"
+    script "modules/meta_analysis.nf"
+    process "META_ANALYZE"
+
+    test("combines all four staged cohorts for the requested chromosome") {
+        when {
+            process {
+                """
+                input[0] = channel.of(tuple(
+                    record(phenotype: 'T1', population: 'all', type: 'binary'),
+                    [
+                        file("${projectDir}/tests/data/cohorts/C1-T1-eur.sumstats.parquet"),
+                        file("${projectDir}/tests/data/cohorts/C2-T1-eur.sumstats.parquet"),
+                        file("${projectDir}/tests/data/cohorts/C1-T1-afr.sumstats.parquet"),
+                        file("${projectDir}/tests/data/cohorts/C2-T1-afr.sumstats.parquet")
+                    ],
+                    22
+                ))
+                """
+            }
+        }
+        then {
+            assert process.success
+            assert process.out[0].size() == 1
+            assert process.out[0][0][0] == [phenotype: 'T1', population: 'all', type: 'binary']
+
+            def out = Result.one(process.out[0][0][1])
+            assert out.fileName.toString() == 'T1-all.chr22.txt'
+            // The fixtures for the later processes have the same columns
+            assert Result.header(out) == Result.header("${projectDir}/tests/data/meta/T1-eur.txt.gz")
+
+            def rows = Result.rows(out)
+            assert rows.size() == 201
+            assert rows.every { it.CHR == '22' && it.N_CONTRIBUTIONS == '4' }
+            assert rows*.POS*.toInteger() == rows*.POS*.toInteger().sort(false)
+
+            // W = 5800, WB = 750 + 500 + 40 + 80 = 1370
+            // Q = (225 + 100 + 4 + 16) - 1370^2 / 5800
+            def planted = rows.findAll { it.SNPID == '22:20000500:A:G' }
+            assert planted.size() == 1
+            assert Result.close(planted[0].BETA, 0.236206897)
+            assert Result.close(planted[0].SE, 0.0131306433)
+            assert Result.close(planted[0].Q, 21.3965517)
+            assert planted[0].Q_DF == '3'
+            assert planted[0].N == '4000'
+            assert planted[0].N_CASE == '1000'
+        }
+    }
+
+    test("uses only the staged cohorts, and passes on the trait type") {
+        when {
+            process {
+                """
+                input[0] = channel.of(tuple(
+                    record(phenotype: 'T1', population: 'eur', type: 'continuous'),
+                    [
+                        file("${projectDir}/tests/data/cohorts/C1-T1-eur.sumstats.parquet"),
+                        file("${projectDir}/tests/data/cohorts/C2-T1-eur.sumstats.parquet")
+                    ],
+                    22
+                ))
+                """
+            }
+        }
+        then {
+            assert process.success
+            def out = Result.one(process.out[0][0][1])
+            assert out.fileName.toString() == 'T1-eur.chr22.txt'
+            assert !Result.header(out).contains('N_CASE')
+
+            // W = 5000, WB = 1250; Q = (225 + 100) - 1250^2 / 5000
+            def planted = Result.rows(out).findAll { it.SNPID == '22:20000500:A:G' }
+            assert planted.size() == 1
+            assert Result.close(planted[0].BETA, 0.25)
+            assert Result.close(planted[0].SE, 0.0141421356)
+            assert Result.close(planted[0].Q, 12.5)
+            assert planted[0].N_CONTRIBUTIONS == '2'
+        }
+    }
+
+    test("a population can have one cohort, and a chromosome can have no variants") {
+        when {
+            process {
+                """
+                input[0] = channel.of(1, 2).map { chrom -> tuple(
+                    record(phenotype: 'T1', population: 'eur', type: 'binary'),
+                    [file("${projectDir}/tests/data/cohorts/C1-T1-eur.sumstats.parquet")],
+                    chrom
+                ) }
+                """
+            }
+        }
+        then {
+            assert process.success
+            def outs = process.out[0].collect { Result.one(it[1]) }.sort { it.fileName.toString() }
+            assert Result.names(outs) == ['T1-eur.chr1.txt', 'T1-eur.chr2.txt']
+            // The empty chromosome still needs its header, for COLLECT_META_RESULTS
+            assert Result.rows(outs[0]).isEmpty()
+            assert Result.header(outs[0]) == Result.header(outs[1])
+            assert Result.rows(outs[1]).size() == 10
+        }
+    }
+}

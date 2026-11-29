@@ -1,0 +1,2 @@
+phenotype	cohort	population	n_initial	n_after_basic_check	n_removed_basic_check	n_after_palindromic	n_removed_palindromic	n_after_status_filter	n_removed_status_filter	n_after_mac_filter	n_removed_mac_filter
+T1	C2	eur	2000	1990	10	1900	90	1890	10	1880	10

@@ -1,0 +1,84 @@
+nextflow_process {
+
+    name "PLOT_GWAS"
+    script "modules/plot_gwas.nf"
+    process "PLOT_GWAS"
+
+    test("a cohort has one file per output, named after the cohort") {
+        when {
+            process {
+                """
+                input[0] = channel.of(tuple(
+                    record(phenotype: 'T1', type: 'binary', population: 'eur', cohort: 'C1', col_overrides: ''),
+                    file("${projectDir}/tests/data/munged/all-columns.txt.gz")
+                ))
+                """
+            }
+        }
+        then {
+            assert process.success
+            ['manhattan', 'qq'].each { kind ->
+                ['png', 'pdf'].each { ext ->
+                    def output = process.out["${kind}_${ext}".toString()]
+                    assert output.size() == 1
+                    assert output[0][0] == [phenotype: 'T1', type: 'binary', population: 'eur', cohort: 'C1', col_overrides: '']
+                    def plot = Result.one(output[0][1])
+                    assert plot.fileName.toString() == "T1-C1-eur.${kind}.${ext}".toString()
+                    assert Result.isPlot(plot)
+                }
+            }
+        }
+    }
+
+    test("a meta-analysis has no cohort in meta") {
+        when {
+            process {
+                """
+                input[0] = channel.of(tuple(
+                    record(phenotype: 'T1', population: 'eur'),
+                    file("${projectDir}/tests/data/meta/T1-eur.txt.gz")
+                ))
+                """
+            }
+        }
+        then {
+            assert process.success
+            ['manhattan', 'qq'].each { kind ->
+                ['png', 'pdf'].each { ext ->
+                    def output = process.out["${kind}_${ext}".toString()]
+                    assert output.size() == 1
+                    assert output[0][0] == [phenotype: 'T1', population: 'eur']
+                    def plot = Result.one(output[0][1])
+                    assert plot.fileName.toString() == "T1-eur-meta.${kind}.${ext}".toString()
+                    assert Result.isPlot(plot)
+                }
+            }
+        }
+    }
+
+    test("no significant variants") {
+        when {
+            process {
+                """
+                input[0] = channel.of(tuple(
+                    record(phenotype: 'T2', population: 'eur'),
+                    file("${projectDir}/tests/data/meta/T2-eur.txt.gz")
+                ))
+                """
+            }
+        }
+        then {
+            assert process.success
+            ['manhattan', 'qq'].each { kind ->
+                ['png', 'pdf'].each { ext ->
+                    def output = process.out["${kind}_${ext}".toString()]
+                    assert output.size() == 1
+                    assert output[0][0] == [phenotype: 'T2', population: 'eur']
+                    def plot = Result.one(output[0][1])
+                    assert plot.fileName.toString() == "T2-eur-meta.${kind}.${ext}".toString()
+                    assert Result.isPlot(plot)
+                }
+            }
+        }
+    }
+}

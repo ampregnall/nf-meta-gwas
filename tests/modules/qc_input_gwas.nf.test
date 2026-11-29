@@ -1,0 +1,67 @@
+nextflow_process {
+
+    name "QC_INPUT_GWAS"
+    script "modules/qc_input_gwas.nf"
+    process "QC_INPUT_GWAS"
+
+    test("makes four plots (8 files) when every column is there") {
+        when {
+            process {
+                """
+                input[0] = channel.of(tuple(
+                    record(phenotype: 'T1', type: 'binary', population: 'eur', cohort: 'C1', col_overrides: ''),
+                    file("${projectDir}/tests/data/munged/all-columns.txt.gz")
+                ))
+                """
+            }
+        }
+        then {
+            assert process.success
+            assert process.out.qc_plots.size() == 1
+            assert process.out.qc_summary.size() == 1
+            assert Result.names(process.out.qc_plots[0][1]) == [
+                'T1-C1-eur.eaf-distribution.pdf', 'T1-C1-eur.eaf-distribution.png',
+                'T1-C1-eur.effect-size-distribution.pdf', 'T1-C1-eur.effect-size-distribution.png',
+                'T1-C1-eur.precision-sample-size.pdf', 'T1-C1-eur.precision-sample-size.png',
+                'T1-C1-eur.zscore-distribution.pdf', 'T1-C1-eur.zscore-distribution.png'
+            ]
+            assert process.out.qc_plots[0][1].every { Result.isPlot(it) }
+            def summary = Result.one(process.out.qc_summary[0][1])
+            assert summary.fileName.toString() == 'T1-C1-eur.qc-summary.tsv'
+            assert Result.rows(summary).collect { [it.phenotype, it.cohort, it.population, it.n_variants] } == [
+                ['T1', 'C1', 'eur', '130']
+            ]
+            // QC_COHORT_SUMMARY's fixtures have the same columns
+            assert Result.header(summary).containsAll(Result.header("${projectDir}/tests/data/text/cohort/T1-C1-eur.qc-summary.tsv"))
+        }
+    }
+
+    test("makes one plot (2 files) without EAF, Z, and N") {
+        when {
+            process {
+                """
+                input[0] = channel.of(tuple(
+                    record(phenotype: 'T1', type: 'binary', population: 'eur', cohort: 'C1', col_overrides: ''),
+                    file("${projectDir}/tests/data/munged/few-columns.txt.gz")
+                ))
+                """
+            }
+        }
+        then {
+            assert process.success
+            assert process.out.qc_plots.size() == 1
+            assert process.out.qc_summary.size() == 1
+            assert Result.names(process.out.qc_plots[0][1]) == [
+                'T1-C1-eur.effect-size-distribution.pdf', 'T1-C1-eur.effect-size-distribution.png'
+            ]
+            assert process.out.qc_plots[0][1].every { Result.isPlot(it) }
+            def summary = Result.one(process.out.qc_summary[0][1])
+            assert summary.fileName.toString() == 'T1-C1-eur.qc-summary.tsv'
+            assert Result.rows(summary).collect { [it.phenotype, it.cohort, it.population, it.n_variants] } == [
+                ['T1', 'C1', 'eur', '130']
+            ]
+            // QC_COHORT_SUMMARY's fixtures have the same columns
+            assert Result.header(summary).containsAll(Result.header("${projectDir}/tests/data/text/cohort/T1-C1-eur.qc-summary.tsv"))
+        }
+    }
+}

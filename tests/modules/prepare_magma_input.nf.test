@@ -1,0 +1,35 @@
+nextflow_process {
+
+    name "PREPARE_MAGMA_INPUT"
+    script "modules/prepare_magma_input.nf"
+    process "PREPARE_MAGMA_INPUT"
+
+    test("writes the rsID, P, and N of every variant") {
+        when {
+            process {
+                """
+                input[0] = channel.of(tuple(
+                    record(phenotype: 'T1', population: 'eur'),
+                    file("${projectDir}/tests/data/meta/T1-eur.txt.gz")
+                ))
+                """
+            }
+        }
+        then {
+            assert process.success
+            assert process.out.magma_input.size() == 1
+            assert process.out.magma_input[0][0] == [phenotype: 'T1', population: 'eur']
+            def out = Result.one(process.out.magma_input[0][1])
+            assert out.fileName.toString() == 'T1-eur.magma-input.txt'
+            assert Result.header(out) == ['SNP', 'P', 'N']
+
+            def variants = Result.rows("${projectDir}/tests/data/meta/T1-eur.txt.gz")
+            def rows = Result.rows(out)
+            assert rows*.SNP == variants*.rsID
+            assert rows.every { it.N == '5000' }
+            [rows, variants].transpose().each { row, variant ->
+                assert Result.close(row.P, variant.P)
+            }
+        }
+    }
+}

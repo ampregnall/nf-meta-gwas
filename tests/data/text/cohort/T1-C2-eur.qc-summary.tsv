@@ -1,0 +1,2 @@
+phenotype	cohort	population	n_variants	median_beta	q1_beta	q3_beta	whisker_lo	whisker_hi	median_se
+T1	C2	eur	1880	0.01	-0.02	0.02	-0.08	0.08	0.02

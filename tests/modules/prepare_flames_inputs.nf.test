@@ -1,0 +1,47 @@
+nextflow_process {
+
+    name "PREPARE_FLAMES_INPUTS"
+    script "modules/prepare_flames_inputs.nf"
+    process "PREPARE_FLAMES_INPUTS"
+
+    test("writes one credible set file per locus, with matching locus and index files") {
+        when {
+            process {
+                """
+                input[0] = channel.of(tuple(
+                    record(phenotype: 'T1', population: 'eur'),
+                    file("${projectDir}/tests/data/text/credsets/T1-eur.credset.txt")
+                ))
+                """
+            }
+        }
+        then {
+            assert process.success
+            assert process.out.flames_inputs.size() == 1
+            assert process.out.flames_inputs[0].size() == 4
+            assert process.out.flames_inputs[0][0] == [phenotype: 'T1', population: 'eur']
+            def credsets = Result.one(process.out.flames_inputs[0][1])
+            def locus = Result.one(process.out.flames_inputs[0][2])
+            def index = Result.one(process.out.flames_inputs[0][3])
+            assert credsets.fileName.toString() == 'credsets'
+            assert locus.fileName.toString() == 'T1-eur.genomic-locus.txt'
+            assert index.fileName.toString() == 'T1-eur.index.txt'
+
+            // The folder is one output, with any number of files in it
+            assert Result.names(credsets.toFile().listFiles() as List) == ['10:20000500.txt', '2:20000500.txt']
+            assert Result.rows(locus).collect { [it.GenomicLocus, it.chr, it.start, it.end] } == [
+                ['1', '2', '19500500', '20500500'],
+                ['2', '10', '19500500', '20500500']
+            ]
+            assert Result.rows(index).collect { [it.GenomicLocus, it.Filename, it.Annotfiles] } == [
+                ['1', 'credsets/2:20000500.txt', 'flames-annotate/FLAMES_annotated_2:20000500.txt'],
+                ['2', 'credsets/10:20000500.txt', 'flames-annotate/FLAMES_annotated_10:20000500.txt']
+            ]
+            // FLAMES needs the alleles in the opposite order
+            assert Result.rows(credsets.resolve('2:20000500.txt')).collect { [it.index, it.cred1, it.prob1] } == [
+                ['1', '2:20000500:G:A', '0.7'],
+                ['2', '2:20010500:G:A', '0.3']
+            ]
+        }
+    }
+}
