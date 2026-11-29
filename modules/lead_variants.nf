@@ -5,7 +5,7 @@ process EXTRACT_LEAD_VARIANTS {
         { "${launchDir}/results/lead-variants/${meta.phenotype}" },
         mode: 'copy'
     )
-    clusterOptions = { "-R \"rusage[mem=${16000 * task.attempt}]\"" }
+    clusterOptions { "-R \"rusage[mem=${16000 * task.attempt}]\"" }
     maxRetries 4
     errorStrategy { task.exitStatus in 137..140 ? 'retry' : 'finish' }
 

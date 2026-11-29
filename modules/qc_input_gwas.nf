@@ -1,7 +1,7 @@
 process QC_INPUT_GWAS {
     cpus 1
     container 'ghcr.io/ampregnall/nf-meta-gwas/gwaslab:latest'
-    clusterOptions = { "-R \"rusage[mem=${8000 * task.attempt}]\"" }
+    clusterOptions { "-R \"rusage[mem=${8000 * task.attempt}]\"" }
     maxRetries 2
     errorStrategy { task.exitStatus in 137..140 ? 'retry' : 'finish' }
 

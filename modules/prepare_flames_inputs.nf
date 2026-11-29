@@ -1,7 +1,7 @@
 process PREPARE_FLAMES_INPUTS {
     cpus 1
     container 'ghcr.io/ampregnall/nf-meta-gwas/meta-analysis:latest'
-    clusterOptions = { "-R \"rusage[mem=8000]\"" }
+    clusterOptions { "-R \"rusage[mem=8000]\"" }
 
     publishDir(
         { "${launchDir}/results/flames/${meta.phenotype}" },

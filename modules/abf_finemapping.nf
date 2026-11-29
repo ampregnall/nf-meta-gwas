@@ -5,7 +5,7 @@ process ABF_FINEMAPPING {
         { "${launchDir}/results/finemapping/${meta.phenotype}" },
         mode: 'copy'
     )
-    clusterOptions = { "-R \"rusage[mem=${32000 * task.attempt}]\"" }
+    clusterOptions { "-R \"rusage[mem=${32000 * task.attempt}]\"" }
     maxRetries 4
     errorStrategy { task.exitStatus in 137..140 ? 'retry' : 'finish' }
 

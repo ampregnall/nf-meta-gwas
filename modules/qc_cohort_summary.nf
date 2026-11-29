@@ -1,7 +1,7 @@
 process QC_COHORT_SUMMARY {
     cpus 1
     container 'ghcr.io/ampregnall/nf-meta-gwas/gwaslab:latest'
-    clusterOptions = { "-R \"rusage[mem=8000]\"" }
+    clusterOptions { "-R \"rusage[mem=8000]\"" }
 
     publishDir(
         { "${launchDir}/results/plots/qc/${meta.phenotype}" },

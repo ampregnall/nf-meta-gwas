@@ -1,35 +1,35 @@
 include { samplesheetToList } from "plugin/nf-schema"
-include { MUNGE_SUMSTATS } from "${projectDir}/modules/munge_sumstats.nf"
-include { LDSC_CORRECTION } from "${projectDir}/modules/ldsc_correction.nf"
-include { COLLECT_LDSC_RESULTS } from "${projectDir}/modules/collect_ldsc.nf"
-include { META_ANALYZE } from "${projectDir}/modules/meta_analysis.nf"
-include { COLLECT_META_RESULTS } from "${projectDir}/modules/collect_meta.nf"
-include { EXTRACT_LEAD_VARIANTS } from "${projectDir}/modules/lead_variants.nf"
-include { HERITABILITY } from "${projectDir}/modules/heritability.nf"
-include { ABF_FINEMAPPING } from "${projectDir}/modules/abf_finemapping.nf"
-include { COLLECT_FILTER_STATS } from "${projectDir}/modules/collect_filter_stats.nf"
-include { TISSUE_ENRICHMENT } from "${projectDir}/modules/tissue_enrichment.nf"
-include { COLLECT_LEAD_VARIANTS } from "${projectDir}/modules/collect_lead_variants.nf"
-include { PLOT_GWAS as PLOT_INPUT_GWAS  } from "${projectDir}/modules/plot_gwas.nf"
-include { PLOT_GWAS as PLOT_META_GWAS  } from "${projectDir}/modules/plot_gwas.nf"
-include { QC_INPUT_GWAS                } from "${projectDir}/modules/qc_input_gwas.nf"
-include { QC_COHORT_SUMMARY            } from "${projectDir}/modules/qc_cohort_summary.nf"
-include { QC_META_GWAS                 } from "${projectDir}/modules/qc_meta_gwas.nf"
-include { QC_CREDSET_SIZES             } from "${projectDir}/modules/qc_meta_gwas.nf"
-include { PREPARE_MAGMA_INPUT          } from "${projectDir}/modules/prepare_magma_input.nf"
-include { MAGMA_GENE                   } from "${projectDir}/modules/magma_gene.nf"
-include { MAGMA_TISSUE                 } from "${projectDir}/modules/magma_tissue.nf"
-include { POPS                         } from "${projectDir}/modules/pops.nf"
-include { PREPARE_FLAMES_INPUTS        } from "${projectDir}/modules/prepare_flames_inputs.nf"
-include { FLAMES                       } from "${projectDir}/modules/flames.nf"
-include { PREPARE_VEP_INPUT            } from "${projectDir}/modules/prepare_vep_input.nf"
-include { VEP                          } from "${projectDir}/modules/vep.nf"
-include { ANNOTATE_CREDSET_VEP         } from "${projectDir}/modules/annotate_credset_vep.nf"
-include { HYPRCOLOC                    } from "${projectDir}/modules/hyprcoloc.nf"
-include { COLLECT_HYPRCOLOC            } from "${projectDir}/modules/collect_hyprcoloc.nf"
-include { LOCUS_PLOT                   } from "${projectDir}/modules/locus_plot.nf"
-include { ANNOTATE_LOCI               } from "${projectDir}/modules/annotate_loci.nf"
-include { RENDER_REPORT               } from "${projectDir}/modules/render_report.nf"
+include { MUNGE_SUMSTATS } from './modules/munge_sumstats.nf'
+include { LDSC_CORRECTION } from './modules/ldsc_correction.nf'
+include { COLLECT_LDSC_RESULTS } from './modules/collect_ldsc.nf'
+include { META_ANALYZE } from './modules/meta_analysis.nf'
+include { COLLECT_META_RESULTS } from './modules/collect_meta.nf'
+include { EXTRACT_LEAD_VARIANTS } from './modules/lead_variants.nf'
+include { HERITABILITY } from './modules/heritability.nf'
+include { ABF_FINEMAPPING } from './modules/abf_finemapping.nf'
+include { COLLECT_FILTER_STATS } from './modules/collect_filter_stats.nf'
+include { TISSUE_ENRICHMENT } from './modules/tissue_enrichment.nf'
+include { COLLECT_LEAD_VARIANTS } from './modules/collect_lead_variants.nf'
+include { PLOT_GWAS as PLOT_INPUT_GWAS  } from './modules/plot_gwas.nf'
+include { PLOT_GWAS as PLOT_META_GWAS  } from './modules/plot_gwas.nf'
+include { QC_INPUT_GWAS                } from './modules/qc_input_gwas.nf'
+include { QC_COHORT_SUMMARY            } from './modules/qc_cohort_summary.nf'
+include { QC_META_GWAS                 } from './modules/qc_meta_gwas.nf'
+include { QC_CREDSET_SIZES             } from './modules/qc_meta_gwas.nf'
+include { PREPARE_MAGMA_INPUT          } from './modules/prepare_magma_input.nf'
+include { MAGMA_GENE                   } from './modules/magma_gene.nf'
+include { MAGMA_TISSUE                 } from './modules/magma_tissue.nf'
+include { POPS                         } from './modules/pops.nf'
+include { PREPARE_FLAMES_INPUTS        } from './modules/prepare_flames_inputs.nf'
+include { FLAMES                       } from './modules/flames.nf'
+include { PREPARE_VEP_INPUT            } from './modules/prepare_vep_input.nf'
+include { VEP                          } from './modules/vep.nf'
+include { ANNOTATE_CREDSET_VEP         } from './modules/annotate_credset_vep.nf'
+include { HYPRCOLOC                    } from './modules/hyprcoloc.nf'
+include { COLLECT_HYPRCOLOC            } from './modules/collect_hyprcoloc.nf'
+include { LOCUS_PLOT                   } from './modules/locus_plot.nf'
+include { ANNOTATE_LOCI               } from './modules/annotate_loci.nf'
+include { RENDER_REPORT               } from './modules/render_report.nf'
 
 workflow {
     def ch_flames = null

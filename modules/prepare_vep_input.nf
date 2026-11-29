@@ -1,7 +1,7 @@
 process PREPARE_VEP_INPUT {
     cpus 1
     container 'ghcr.io/ampregnall/nf-meta-gwas/gwaslab:latest'
-    clusterOptions = { "-R \"rusage[mem=4000]\"" }
+    clusterOptions { "-R \"rusage[mem=4000]\"" }
 
     input:
         tuple val(meta), path(credset)
