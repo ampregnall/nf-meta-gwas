@@ -1,18 +1,24 @@
+nextflow.enable.types = true
+
+record Meta {
+    phenotype: String
+}
+
 process COLLECT_HYPRCOLOC {
     cpus 1
 
     input:
-        tuple val(meta), path(result_files), path(failure_files)
+        tuple(meta: Meta, result_files: Bag<Path>, failure_files: Bag<Path>)
 
     output:
-        tuple val(meta), path("*.hyprcoloc.tsv"),          emit: results
-        tuple val(meta), path("*.hyprcoloc.failures.tsv"), emit: failures
+        results: Tuple<Meta, Path> = tuple(meta, file("*.hyprcoloc.tsv"))
+        failures: Tuple<Meta, Path> = tuple(meta, file("*.hyprcoloc.failures.tsv"))
 
     script:
     def prefix = "${meta.phenotype}"
     """
-    awk 'NR==1 || FNR>1' ${result_files}  > ${prefix}.hyprcoloc.tsv
-    awk 'NR==1 || FNR>1' ${failure_files} > ${prefix}.hyprcoloc.failures.tsv
+    awk 'NR==1 || FNR>1' ${result_files.join(' ')}  > ${prefix}.hyprcoloc.tsv
+    awk 'NR==1 || FNR>1' ${failure_files.join(' ')} > ${prefix}.hyprcoloc.failures.tsv
     """
 
     stub:

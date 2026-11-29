@@ -1,18 +1,24 @@
+nextflow.enable.types = true
+
+record Meta {
+    phenotype: String
+}
+
 process COLLECT_LEAD_VARIANTS {
     cpus 1
     container 'ghcr.io/ampregnall/nf-meta-gwas/gwaslab:latest'
 
     input:
-        tuple val(meta), path(lead_files)
+        tuple(meta: Meta, lead_files: Bag<Path>)
 
     output:
-        tuple val(meta), path("*.locus_summary.txt"), emit: locus_summary
+        locus_summary: Tuple<Meta, Path> = tuple(meta, file("*.locus_summary.txt"))
 
     script:
     def prefix = "${meta.phenotype}"
     """
     collect_lead_variants.py \
-      --inputs ${lead_files} \
+      --inputs ${lead_files.join(' ')} \
       --phenotype ${meta.phenotype} \
       --output ${prefix}
     """
