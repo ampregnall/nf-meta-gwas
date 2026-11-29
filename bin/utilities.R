@@ -17,7 +17,9 @@ calc_credset <- function(df,
     dplyr::arrange(dplyr::desc(posterior_prob)) |>
     dplyr::mutate(cum_sum = cumsum(posterior_prob)) |>
     dplyr::group_by({{ locus_marker_col }}) |>
-    dplyr::filter(cum_sum <= cred_interval | posterior_prob > cred_interval) |>
+    # Keep the variant that takes the cumulative probability past the threshold;
+    # without it, the set covers less than cred_interval.
+    dplyr::filter(dplyr::lag(cum_sum, default = 0) < cred_interval) |>
     dplyr::select(-cum_sum) |>
     dplyr::ungroup()
 }

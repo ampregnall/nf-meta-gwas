@@ -68,6 +68,15 @@ credset <- calc_credset(
   cred_interval = 0.99
 )
 
+# Every credible set must reach the requested coverage
+coverage <- credset |>
+  dplyr::group_by(locus_marker) |>
+  dplyr::summarise(total = sum(posterior_prob), .groups = "drop")
+below <- dplyr::filter(coverage, is.na(total) | total < 0.99 - 1e-8)
+if (nrow(below) > 0) {
+  stop(glue("{nrow(below)} credible set(s) cover less than 99%, e.g. {below$locus_marker[1]}"))
+}
+
 credset <- credset |>
   dplyr::select(
     SNPID,
