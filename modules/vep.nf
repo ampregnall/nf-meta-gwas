@@ -26,6 +26,8 @@ process VEP {
         --cache \\
         --offline \\
         --pick \\
+        --symbol \\
+        --variant_class \\
         --tab \\
         --fields "Uploaded_variation,SYMBOL,Consequence,IMPACT,VARIANT_CLASS" \\
         --dir         ${params.vep_cache} \\
