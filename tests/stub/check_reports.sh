@@ -20,6 +20,7 @@ run() {
 # and nothing else is published
 check_files() {
     local dir=$1 runs=$2 pattern count
+    [ -d "$dir/pipeline_info" ] || fail "$dir/pipeline_info wasn't created"
     for pattern in 'trace-*.txt' 'report-*.html' 'timeline-*.html'; do
         count=$(find "$dir/pipeline_info" -type f -name "$pattern" -size +0c | wc -l | tr -d ' ')
         [ "$count" -eq "$runs" ] || fail "expected $runs $pattern in $dir/pipeline_info, found $count"
