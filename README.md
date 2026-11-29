@@ -132,7 +132,7 @@ nextflow run main.nf -stub -profile test
 nextflow run main.nf -stub -profile test -params-file tests/stub/core.json
 ```
 
-To also check that every phenotype gets its reports and nothing is published, run `tests/stub/check.sh`. CI runs lint, this check, and the R tests on every pull request.
+To also check that every phenotype gets its reports and nothing is published, run `tests/stub/check.sh`. To check where every result is published, run `tests/stub/check_outputs.sh`, which publishes stub files to a temporary folder. If you add, rename, or move an output on purpose, update `tests/stub/expected_outputs_*.txt`. CI runs lint, these checks, the parameter checks, and the R tests on every pull request.
 
 This checks how the processes connect, not the analysis results. The `test` profile runs locally and doesn't publish outputs. Always use it with `-stub`, and don't combine it with `voltron`.
 
@@ -241,7 +241,6 @@ To turn off an analysis that a profile turns on, set its main parameter to `null
 | Parameter | Default | Description |
 |-----------|---------|-------------|
 | `--input` | `null` | Path to samplesheet CSV (required) |
-| `--output` | `results` | Not used yet (#20) |
 | `--raw_dir` | `data/raw` | Folder with the input summary statistics |
 | `--mac` | `50` | Minimum minor allele count filter |
 | `--fasta` | `null` | GRCh38 reference FASTA |
@@ -268,50 +267,37 @@ To turn off an analysis that a profile turns on, set its main parameter to `null
 
 ## Outputs
 
+Results are copied to `results/` in the launch directory. To use a different folder, add `-output-dir` (with one dash, because it's a Nextflow option):
+
+```bash
+nextflow run main.nf -profile voltron --input samplesheet.csv -output-dir /path/to/results
+```
+
+The `output` block at the end of `main.nf` sets where each result goes. Folders for optional analyses, and for steps that need significant hits, are only created when there are results. In the tree below, `{id}` is `{phenotype}-{population}`.
+
 ```
 results/
+├── sumstats-processed/{phenotype}/   {phenotype}-{cohort}-{population}.sumstats.processed.txt.gz
+├── meta-analysis/{phenotype}/        {id}.txt.gz
+├── filter_stats/                     {phenotype}.filter_stats.txt
+├── ldsc/{phenotype}/                 {phenotype}.ldsc_h2.txt
+├── heritability/{phenotype}/         {id}.ldsc_h2.txt
+├── enrichment/{phenotype}/           {id}.enrichment.txt
+├── lead-variants/{phenotype}/        {id}.lead.variants.txt
+│                                     {phenotype}.locus_summary.txt
+│                                     {phenotype}.locus_annotated.txt
+├── finemapping/{phenotype}/          {id}.credset.txt
 ├── plots/
-│   ├── manhattan/
-│   │   └── {phenotype}/
-│   │       └── {prefix}.manhattan.{png,pdf}
-│   └── qq/
-│       └── {phenotype}/
-│           └── {prefix}.qq.{png,pdf}
-├── ldsc/
-│   └── {phenotype}/
-│       └── {phenotype}.ldsc_h2.txt
-├── lead-variants/
-│   └── {phenotype}/
-│       └── {phenotype}-{population}.lead.variants.txt
-├── heritability/
-│   └── {phenotype}/
-│       └── {phenotype}-{population}.ldsc_h2.txt
-├── finemapping/
-│   └── {phenotype}/
-│       └── {phenotype}-{population}.credset.txt
-├── enrichment/
-│   └── {phenotype}/
-│       └── {phenotype}-{population}.enrichment.txt
-├── magma/
-│   └── {phenotype}/
-│       ├── {phenotype}-{population}.genes.out
-│       ├── {phenotype}-{population}.genes.raw
-│       └── {phenotype}-{population}-gtex.gsa.out
-├── pops/
-│   └── {phenotype}/
-│       └── {phenotype}-{population}-pops.preds
-└── flames/
-    └── {phenotype}/
-        ├── {phenotype}-{population}.genomic-locus.txt
-        ├── {phenotype}-{population}.index.txt
-        ├── flames-annotate/
-        │   └── FLAMES_annotated_{locus}.txt
-        └── flames-scores/
-
-data/
-└── meta-analysis/
-    └── {phenotype}/
-        └── {phenotype}-{population}.txt.gz
+│   ├── manhattan/{phenotype}/        *.manhattan.{png,pdf}
+│   ├── qc/{phenotype}/               QQ, QC, and credible set size plots (.png, .pdf)
+│   └── locus/{phenotype}/            {chr}-{start}-{end}-{gene}.locus.{png,pdf}
+├── magma/{phenotype}/                {id}.magma-input.txt, {id}.genes.{raw,out}, {id}-gtex.gsa.out
+├── pops/{phenotype}/                 {id}-pops.preds
+├── flames/{phenotype}/               {id}.genomic-locus.txt, {id}.index.txt
+│   └── {population}/                 flames-annotate/, flames-scores/
+├── vep/{phenotype}/                  {id}.vep_annotation.tab, {id}.vep_annotated_credset.txt
+├── colocalization/{phenotype}/       {phenotype}.hyprcoloc.tsv, {phenotype}.hyprcoloc.failures.tsv
+└── reports/{phenotype}/              {phenotype}.qc.html, {phenotype}.results.html
 ```
 
 ### Key output formats

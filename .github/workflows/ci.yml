@@ -44,6 +44,9 @@ jobs:
       - name: Stub test, optional modules off
         run: tests/stub/check.sh -params-file "$GITHUB_WORKSPACE/tests/stub/core.json"
 
+      - name: Published files
+        run: tests/stub/check_outputs.sh
+
   r-tests:
     name: R tests
     runs-on: ubuntu-latest

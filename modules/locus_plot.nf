@@ -4,7 +4,6 @@ process LOCUS_PLOT {
     clusterOptions { "-R \"rusage[mem=${32000 * task.attempt}]\"" }
     maxRetries 2
     errorStrategy { task.exitStatus in 137..140 ? 'retry' : 'finish' }
-    publishDir { "${launchDir}/results/plots/locus/${meta.phenotype}" }, mode: 'copy'
 
     input:
         tuple val(meta), path(locus_summary), path(sumstats_files)

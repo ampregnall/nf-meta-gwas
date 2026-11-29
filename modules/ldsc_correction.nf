@@ -1,11 +1,6 @@
 process LDSC_CORRECTION {
     cpus 1
     container 'ghcr.io/ampregnall/nf-meta-gwas/gwaslab:latest'
-    publishDir(
-        { "${launchDir}/data/sumstats-processed/${meta.phenotype}" },
-        mode: 'copy',
-        pattern: "*.sumstats.processed.txt.gz"
-    )
     memory { 16.GB + (12.GB * (task.attempt - 1)) }
     maxRetries 4
     errorStrategy { task.exitStatus in 137..140 ? 'retry' : 'finish' }

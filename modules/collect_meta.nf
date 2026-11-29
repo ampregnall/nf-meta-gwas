@@ -1,6 +1,5 @@
 process COLLECT_META_RESULTS {
     cpus 1
-    publishDir { "${launchDir}/data/meta-analysis/${meta.phenotype}" }, mode: 'copy'
 
     input:
         tuple val(meta), path(meta_files)

@@ -1,10 +1,6 @@
 process EXTRACT_LEAD_VARIANTS {
     cpus 1
     container 'ghcr.io/ampregnall/nf-meta-gwas/gwaslab:latest'
-    publishDir(
-        { "${launchDir}/results/lead-variants/${meta.phenotype}" },
-        mode: 'copy'
-    )
     clusterOptions { "-R \"rusage[mem=${16000 * task.attempt}]\"" }
     maxRetries 4
     errorStrategy { task.exitStatus in 137..140 ? 'retry' : 'finish' }

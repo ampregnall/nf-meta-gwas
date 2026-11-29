@@ -1,6 +1,5 @@
 process COLLECT_HYPRCOLOC {
     cpus 1
-    publishDir { "${launchDir}/results/colocalization/${meta.phenotype}" }, mode: 'copy'
 
     input:
         tuple val(meta), path(result_files), path(failure_files)

@@ -3,11 +3,6 @@ process QC_COHORT_SUMMARY {
     container 'ghcr.io/ampregnall/nf-meta-gwas/gwaslab:latest'
     clusterOptions { "-R \"rusage[mem=8000]\"" }
 
-    publishDir(
-        { "${launchDir}/results/plots/qc/${meta.phenotype}" },
-        mode: 'copy'
-    )
-
     input:
         tuple val(meta), path(filter_stats), path(ldsc_h2), path(qc_summaries)
 

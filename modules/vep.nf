@@ -5,12 +5,6 @@ process VEP {
     maxRetries 2
     errorStrategy { task.exitStatus in 137..140 ? 'retry' : 'finish' }
 
-    publishDir(
-        { "${launchDir}/results/vep/${meta.phenotype}" },
-        mode: 'copy',
-        pattern: "*.vep_annotation.tab"
-    )
-
     input:
         tuple val(meta), path(vep_input)
 

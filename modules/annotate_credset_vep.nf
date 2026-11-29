@@ -3,11 +3,6 @@ process ANNOTATE_CREDSET_VEP {
     container 'ghcr.io/ampregnall/nf-meta-gwas/gwaslab:latest'
     clusterOptions { "-R \"rusage[mem=4000]\"" }
 
-    publishDir(
-        { "${launchDir}/results/vep/${meta.phenotype}" },
-        mode: 'copy'
-    )
-
     input:
         tuple val(meta), path(credset), path(vep_annotation)
 

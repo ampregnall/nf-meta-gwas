@@ -37,7 +37,6 @@ params {
     // Input and output
     input: String?
     raw_dir: String = 'data/raw'
-    output: String = 'results'
     mac: Integer = 50
 
     // Reference files
@@ -78,6 +77,7 @@ params {
 }
 
 workflow {
+    main:
     if (params.helpFull || (params.help && params.help != 'false')) {
         log.info paramsHelp(
             parameter: params.help in [null, 'true', 'false'] ? null : params.help,
@@ -176,7 +176,7 @@ workflow {
     )
 
     // Heritability estimation on per-population meta results only (ldsc_reference is per-population)
-    HERITABILITY(
+    ch_heritability = HERITABILITY(
         ch_collected_meta.sumstats.filter { meta, _f -> meta.population != "all" }
     )
 
@@ -189,7 +189,7 @@ workflow {
     )
 
     // Tissue and cell type enrichment on all meta-analysis results
-    TISSUE_ENRICHMENT(ch_collected_meta.sumstats)
+    ch_enrichment = TISSUE_ENRICHMENT(ch_collected_meta.sumstats)
 
     // Manhattan and QQ plots for each input GWAS (post-munging)
     ch_plot_input = PLOT_INPUT_GWAS(ch_sumstats_munged.sumstats_munged)
@@ -234,6 +234,14 @@ workflow {
     // meta-analysis, fine-mapping) always runs regardless of these params.
     // ---------------------------------------------------------------------------
 
+    // Files to publish from the optional analyses; these stay empty when they're off
+    def ch_magma_files       = channel.empty()
+    def ch_pops_files        = channel.empty()
+    def ch_flames_inputs     = channel.empty()
+    def ch_flames_files      = channel.empty()
+    def ch_vep_files         = channel.empty()
+    def ch_coloc_files       = channel.empty()
+
     if (params.magma_bfile) {
         ch_magma_input = PREPARE_MAGMA_INPUT(ch_collected_meta.sumstats)
 
@@ -242,6 +250,10 @@ workflow {
         ch_magma_tissue = MAGMA_TISSUE(ch_magma.genes_raw)
         ch_pops_input   = ch_magma.genes_raw.join(ch_magma.genes_out)
         ch_pops         = POPS(ch_pops_input)
+
+        ch_magma_files = ch_magma_input.magma_input
+            .mix(ch_magma.genes_raw, ch_magma.genes_out, ch_magma_tissue.gsa_out)
+        ch_pops_files = ch_pops.pops_preds
 
         // FLAMES additionally requires annotation data; ch_abf is always defined
         // (gated upstream by GWS hits) so this reference is always safe
@@ -254,6 +266,11 @@ workflow {
                 .join(ch_magma_tissue.gsa_out, by: 0)
 
             ch_flames = FLAMES(ch_for_flames)
+
+            ch_flames_files  = ch_flames.annotated.mix(ch_flames.scores)
+            // Publish the locus and index files, but not the credsets/ folder
+            ch_flames_inputs = ch_flames_prep.flames_inputs
+                .map { meta, _credsets, locus, index -> [meta, [locus, index]] }
         }
     }
 
@@ -270,6 +287,7 @@ workflow {
         ch_vep_annotated = ANNOTATE_CREDSET_VEP(
             ch_abf.credset.join(ch_vep_out.vep_annotation, by: 0)
         ).annotated_credset
+        ch_vep_files = ch_vep_out.vep_annotation.mix(ch_vep_annotated)
     }
 
     // ---------------------------------------------------------------------------
@@ -305,6 +323,7 @@ workflow {
                 )
         )
         ch_coloc_results = ch_coloc.results
+        ch_coloc_files   = ch_coloc.results.mix(ch_coloc.failures)
     }
 
     // ---------------------------------------------------------------------------
@@ -380,5 +399,55 @@ workflow {
                   run_vep, run_hyprcoloc, run_flames, files)
         }
 
-    RENDER_REPORT(ch_report_input, file("${projectDir}/assets/reports"))
+    ch_reports = RENDER_REPORT(ch_report_input, file("${projectDir}/assets/reports"))
+
+    publish:
+    sumstats       = ch_ldsc_out.sumstats_txt
+    meta_analysis  = ch_collected_meta.sumstats
+    filter_stats   = ch_filter_stats_collected.filter_stats
+    ldsc           = ch_ldsc_collected.ldsc_h2
+    heritability   = ch_heritability
+    enrichment     = ch_enrichment
+    lead_variants  = ch_lead.lead_variants.mix(ch_locus_summary.locus_summary, ch_locus_annotated.locus_annotated)
+    finemapping    = ch_abf.credset
+    manhattan      = ch_plot_input.manhattan_png.mix(
+        ch_plot_input.manhattan_pdf, ch_plot_meta.manhattan_png, ch_plot_meta.manhattan_pdf
+    )
+    qc_plots       = ch_plot_input.qq_png.mix(
+        ch_plot_input.qq_pdf, ch_plot_meta.qq_png, ch_plot_meta.qq_pdf,
+        ch_qc_input.qc_plots, ch_qc_cohort, ch_qc_meta, ch_qc_credsets
+    )
+    locus_plots    = ch_locus_plots.png.mix(ch_locus_plots.pdf)
+    magma          = ch_magma_files
+    pops           = ch_pops_files
+    flames_inputs  = ch_flames_inputs
+    flames         = ch_flames_files
+    vep            = ch_vep_files
+    colocalization = ch_coloc_files
+    reports        = ch_reports.qc_report.mix(ch_reports.results_report)
+}
+
+// Where results are published, relative to the output directory (-output-dir,
+// default: results). If two files have the same path, one silently overwrites
+// the other, so keep the paths unique. After adding or moving an output, update
+// tests/stub/expected_outputs_*.txt.
+output {
+    sumstats       { path { meta, _files -> "sumstats-processed/${meta.phenotype}" } }
+    meta_analysis  { path { meta, _files -> "meta-analysis/${meta.phenotype}" } }
+    filter_stats   { path 'filter_stats' }
+    ldsc           { path { meta, _files -> "ldsc/${meta.phenotype}" } }
+    heritability   { path { meta, _files -> "heritability/${meta.phenotype}" } }
+    enrichment     { path { meta, _files -> "enrichment/${meta.phenotype}" } }
+    lead_variants  { path { meta, _files -> "lead-variants/${meta.phenotype}" } }
+    finemapping    { path { meta, _files -> "finemapping/${meta.phenotype}" } }
+    manhattan      { path { meta, _files -> "plots/manhattan/${meta.phenotype}" } }
+    qc_plots       { path { meta, _files -> "plots/qc/${meta.phenotype}" } }
+    locus_plots    { path { meta, _files -> "plots/locus/${meta.phenotype}" } }
+    magma          { path { meta, _files -> "magma/${meta.phenotype}" } }
+    pops           { path { meta, _files -> "pops/${meta.phenotype}" } }
+    flames_inputs  { path { meta, _files -> "flames/${meta.phenotype}" } }
+    flames         { path { meta, _files -> "flames/${meta.phenotype}/${meta.population}" } }
+    vep            { path { meta, _files -> "vep/${meta.phenotype}" } }
+    colocalization { path { meta, _files -> "colocalization/${meta.phenotype}" } }
+    reports        { path { meta, _files -> "reports/${meta.phenotype}" } }
 }
