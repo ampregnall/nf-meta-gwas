@@ -1,13 +1,20 @@
+nextflow.enable.types = true
+
+record Meta {
+    phenotype: String
+    population: String
+}
+
 process ANNOTATE_CREDSET_VEP {
     cpus 1
     container 'ghcr.io/ampregnall/nf-meta-gwas/gwaslab:latest'
-    clusterOptions { "-R \"rusage[mem=4000]\"" }
+    clusterOptions "-R \"rusage[mem=4000]\""
 
     input:
-        tuple val(meta), path(credset), path(vep_annotation)
+        tuple(meta: Meta, credset: Path, vep_annotation: Path)
 
     output:
-        tuple val(meta), path("*.vep_annotated_credset.txt"), emit: annotated_credset
+        annotated_credset: Tuple<Meta, Path> = tuple(meta, file("*.vep_annotated_credset.txt"))
 
     script:
     def prefix = "${meta.phenotype}-${meta.population}"

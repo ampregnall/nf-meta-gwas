@@ -1,3 +1,10 @@
+nextflow.enable.types = true
+
+record Meta {
+    phenotype: String
+    population: String
+}
+
 process VEP {
     cpus 4
     container 'ensemblorg/ensembl-vep:release_113.4'
@@ -6,10 +13,10 @@ process VEP {
     errorStrategy { task.exitStatus in 137..140 ? 'retry' : 'finish' }
 
     input:
-        tuple val(meta), path(vep_input)
+        tuple(meta: Meta, vep_input: Path)
 
     output:
-        tuple val(meta), path("*.vep_annotation.tab"), emit: vep_annotation
+        vep_annotation: Tuple<Meta, Path> = tuple(meta, file("*.vep_annotation.tab"))
 
     script:
     def prefix = "${meta.phenotype}-${meta.population}"

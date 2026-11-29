@@ -1,3 +1,10 @@
+nextflow.enable.types = true
+
+record Meta {
+    phenotype: String
+    population: String
+}
+
 process EXTRACT_LEAD_VARIANTS {
     cpus 1
     container 'ghcr.io/ampregnall/nf-meta-gwas/gwaslab:latest'
@@ -6,10 +13,10 @@ process EXTRACT_LEAD_VARIANTS {
     errorStrategy { task.exitStatus in 137..140 ? 'retry' : 'finish' }
 
     input:
-        tuple val(meta), path(sumstats)
+        tuple(meta: Meta, sumstats: Path)
 
     output:
-        tuple val(meta), path("*.lead.variants.txt"), emit: lead_variants
+        lead_variants: Tuple<Meta, Path> = tuple(meta, file("*.lead.variants.txt"))
 
     script:
     def prefix = "${meta.phenotype}-${meta.population}"

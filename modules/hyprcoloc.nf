@@ -1,3 +1,10 @@
+nextflow.enable.types = true
+
+record Meta {
+    phenotype: String
+    population: String
+}
+
 process HYPRCOLOC {
     cpus 1
     container 'ghcr.io/ampregnall/nf-meta-gwas/meta-analysis:latest'
@@ -6,11 +13,11 @@ process HYPRCOLOC {
     errorStrategy { task.exitStatus in 137..140 ? 'retry' : 'finish' }
 
     input:
-        tuple val(meta), path(sumstats), path(lead_variants), path(eqtl_parquet)
+        tuple(meta: Meta, sumstats: Path, lead_variants: Path, eqtl_parquet: Path)
 
     output:
-        tuple val(meta), path("*.hyprcoloc.tsv"),          emit: results
-        tuple val(meta), path("*.hyprcoloc.failures.tsv"), emit: failures
+        results: Tuple<Meta, Path> = tuple(meta, file("*.hyprcoloc.tsv"))
+        failures: Tuple<Meta, Path> = tuple(meta, file("*.hyprcoloc.failures.tsv"))
 
     script:
     def study_name = eqtl_parquet.baseName
