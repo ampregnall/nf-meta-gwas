@@ -5,182 +5,135 @@ format:
     embed-resources: true
     toc: true
     toc-depth: 3
-    theme: cosmo
-    code-fold: true
+    toc-title: "Contents"
+    theme: [default, report.scss]
+    include-after-body: report.html
+    grid:
+      body-width: 1000px
+      margin-width: 220px
 execute:
   echo: false
   warning: false
-params:
-  phenotype: ""
-  results_dir: ""
-  filter_stats: ""
-  ldsc_h2: ""
-  has_vep: false
-  has_hyprcoloc: false
-  has_flames: false
+jupyter: python3
 ---
 
 ```{python}
-import base64
+#| tags: [parameters]
+phenotype = ""
+files_dir = ""
+locus_annotated = ""
+credsets = []
+filter_stats = ""
+ldsc_h2 = ""
+has_vep = False
+has_hyprcoloc = False
+has_flames = False
+```
+
+```{python}
 from pathlib import Path
-from IPython.display import display, Markdown, HTML
+
 import pandas as pd
-import glob
+from report_helpers import *
 
-phenotype     = params["phenotype"]
-results_dir   = Path(params["results_dir"])
-filter_stats  = Path(params["filter_stats"])
-ldsc_h2_path  = Path(params["ldsc_h2"])
+files = Path(files_dir)
+show(f'<p class="phenotype">Phenotype: <strong>{escape(phenotype)}</strong></p>')
 
-qc_plots_dir  = results_dir / "plots" / "qc" / phenotype
 
-def img_b64(path, caption="", width="100%"):
-    """Return an inline base64 HTML image string, or empty string if file missing."""
-    p = Path(path)
-    if not p.exists():
-        return ""
-    data = base64.b64encode(p.read_bytes()).decode()
-    ext  = p.suffix.lstrip(".")
-    mime = "image/png" if ext == "png" else f"image/{ext}"
-    cap  = f"<figcaption>{caption}</figcaption>" if caption else ""
-    return (f'<figure><img src="data:{mime};base64,{data}" '
-            f'style="width:{width};max-width:900px"/>{cap}</figure>')
-
-def img(path, caption="", width="100%"):
-    html = img_b64(path, caption, width)
-    if html:
-        display(HTML(html))
-    else:
-        display(Markdown(f"> **Plot not found:** `{Path(path).name}`"))
-
-display(Markdown(f"**Phenotype:** {phenotype}"))
+def tokens(suffix):
+    """The part of each filename between "{phenotype}-" and the suffix."""
+    prefix = f"{phenotype}-"
+    return sorted(f.name[len(prefix):-len(suffix)] for f in files.glob(f"{prefix}*{suffix}"))
 ```
 
 ## Input Harmonisation
 
-```{python}
-if filter_stats.exists():
-    fs = pd.read_csv(filter_stats, sep="\t")
-    display(Markdown(f"Filter statistics across **{fs['COHORT'].nunique() if 'COHORT' in fs.columns else 'N/A'}** cohorts."))
-    display(HTML(fs.to_html(index=False, classes="table table-striped table-sm", border=0)))
-else:
-    display(Markdown("> Filter statistics file not found."))
-```
+### Variant filtering
 
 ```{python}
-if ldsc_h2_path.exists():
-    ldsc = pd.read_csv(ldsc_h2_path, sep="\t")
-    display(HTML(ldsc.to_html(index=False, classes="table table-striped table-sm", border=0)))
+fs = pd.read_csv(filter_stats, sep="\t")
+show(tiles([
+    (fs["cohort"].nunique(), "Cohorts"),
+    (fs["population"].nunique(), "Populations"),
+    (len(fs), "Input GWAS"),
+]))
+show(table(fs, ["cohort", "population", "n_initial", "n_after_basic_check",
+                "n_after_palindromic", "n_after_status_filter", "n_after_mac_filter"], search=False))
+```
+
+### LD score regression
+
+```{python}
+ldsc = pd.read_csv(ldsc_h2, sep="\t")
+show(table(ldsc.drop(columns="phenotype", errors="ignore"), search=False))
 ```
 
 ## Cross-Cohort Comparison
 
 ```{python}
 for suffix, caption in [
-    ("filter-cascade",         "Variant filter cascade across all cohorts"),
-    ("ldsc-summary",           "LDSC h² summary across cohorts"),
-    ("effect-size-comparison", "Effect size comparison across cohorts"),
+    ("filter-cascade", "Variants left after each filter"),
+    ("ldsc-summary", "LD score regression by cohort"),
+    ("effect-size-comparison", "Effect size by cohort: median, interquartile range, and 1.5 × IQR whiskers"),
 ]:
-    img(qc_plots_dir / f"{phenotype}.{suffix}.png", caption)
+    html = figure(files / f"{phenotype}.{suffix}.png", caption)
+    if html:
+        show(html)
+    else:
+        note(f"Plot not found: {phenotype}.{suffix}.png")
 ```
 
-## Per-Cohort QC Plots
+## Per-Cohort QC
 
 ```{python}
 #| output: asis
-plot_suffixes = [
-    ("precision-sample-size",   "Precision vs N"),
-    ("eaf-distribution",        "EAF distribution"),
-    ("zscore-distribution",     "Z-score distribution"),
-    ("effect-size-distribution","Effect size distribution"),
-]
+items = []
+for token in tokens(".effect-size-distribution.png"):
+    items.append((token, grid([
+        figure(files / f"{phenotype}-{token}.{suffix}.png", caption)
+        for suffix, caption in [
+            ("qq", "QQ plot"),
+            ("precision-sample-size", "Precision and sample size"),
+            ("eaf-distribution", "Effect allele frequency"),
+            ("zscore-distribution", "Z-scores, with the standard normal as a dashed line"),
+            ("effect-size-distribution", "Effect sizes"),
+        ]
+    ])))
 
-# Discover cohort-population combinations from filenames
-pattern = str(qc_plots_dir / f"{phenotype}-*.precision-sample-size.png")
-files = sorted(glob.glob(pattern))
-cohort_pops = []
-for f in files:
-    name = Path(f).name
-    # Remove phenotype prefix and suffix to get cohort-population token
-    token = name.replace(f"{phenotype}-", "").replace(".precision-sample-size.png", "")
-    cohort_pops.append(token)
-
-if cohort_pops:
-    md = "::: {.panel-tabset}\n\n"
-    for cp in cohort_pops:
-        md += f"## {cp}\n\n"
-        for suffix, _ in plot_suffixes:
-            p = qc_plots_dir / f"{phenotype}-{cp}.{suffix}.png"
-            html = img_b64(p, width="80%")
-            if html:
-                md += html + "\n\n"
-        md += "\n"
-    md += ":::\n"
-    display(Markdown(md))
+if items:
+    tabs(items)
 else:
-    display(Markdown("> No per-cohort QC plots found."))
-```
-
-## Input GWAS QQ Plots
-
-```{python}
-#| output: asis
-qq_files = sorted(glob.glob(str(qc_plots_dir / f"{phenotype}-*.qq.png")))
-# Exclude meta QQ files
-qq_files = [f for f in qq_files if "-meta.qq" not in f]
-
-if qq_files:
-    md = "::: {.panel-tabset}\n\n"
-    for f in qq_files:
-        token = Path(f).name.replace(f"{phenotype}-", "").replace(".qq.png", "")
-        html = img_b64(f, width="80%")
-        md += f"## {token}\n\n"
-        md += html + "\n\n"
-    md += ":::\n"
-    display(Markdown(md))
-else:
-    display(Markdown("> No input QQ plots found."))
+    note("No per-cohort QC plots found.")
 ```
 
 ## Meta-Analysis QC
 
 ```{python}
 #| output: asis
+pops = sorted(set(tokens("-meta.qq.png")) | set(tokens("-meta.n-contributions.png")), key=pop_sort_key)
+items = []
+for pop in pops:
+    prefix = f"{phenotype}-{pop}-meta"
+    het = figure(files / f"{prefix}.heterogeneity.png", "I² heterogeneity") or (
+        '<div class="note">There is no I² plot because no variant is in two or more cohorts.</div>')
+    items.append((pop.upper(), grid([
+        figure(files / f"{prefix}.qq.png", "QQ plot"),
+        het,
+        figure(files / f"{prefix}.n-contributions.png", "Cohorts per variant"),
+    ])))
 
-# QQ plots for each meta-analysis population
-meta_qq = sorted(glob.glob(str(qc_plots_dir / f"{phenotype}-*-meta.qq.png")))
-meta_het = sorted(glob.glob(str(qc_plots_dir / f"{phenotype}-*-meta.heterogeneity.png")))
-meta_ncon = sorted(glob.glob(str(qc_plots_dir / f"{phenotype}-*-meta.n-contributions.png")))
-
-all_pops = sorted({
-    Path(f).name.replace(f"{phenotype}-", "").replace("-meta.qq.png", "")
-    for f in meta_qq
-} | {
-    Path(f).name.replace(f"{phenotype}-", "").replace("-meta.heterogeneity.png", "")
-    for f in meta_het
-})
-
-if all_pops:
-    md = "::: {.panel-tabset}\n\n"
-    for pop in all_pops:
-        md += f"## {pop.upper()}\n\n"
-        for fpath, label in [
-            (qc_plots_dir / f"{phenotype}-{pop}-meta.qq.png",             "QQ plot"),
-            (qc_plots_dir / f"{phenotype}-{pop}-meta.heterogeneity.png",  "I² heterogeneity"),
-            (qc_plots_dir / f"{phenotype}-{pop}-meta.n-contributions.png", "N contributions"),
-        ]:
-            html = img_b64(fpath, width="80%")
-            if html:
-                md += f"**{label}**\n\n" + html + "\n\n"
-        md += "\n"
-    md += ":::\n"
-    display(Markdown(md))
+if items:
+    tabs(items)
 else:
-    display(Markdown("> No meta-analysis QC plots found."))
+    note("No meta-analysis QC plots found.")
 ```
 
+## Credible Set Sizes
+
 ```{python}
-# Credset size distribution
-img(qc_plots_dir / f"{phenotype}.credset-sizes.png",
-    "99% credible set size distribution by population")
+html = figure(files / f"{phenotype}.credset-sizes.png", "99% credible set sizes by meta-analysis")
+if html:
+    show(html)
+else:
+    note("There are no credible sets because no variant reached genome-wide significance.")
 ```

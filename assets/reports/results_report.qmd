@@ -5,288 +5,194 @@ format:
     embed-resources: true
     toc: true
     toc-depth: 3
-    theme: cosmo
-    code-fold: true
+    toc-title: "Contents"
+    theme: [default, report.scss]
+    include-after-body: report.html
+    grid:
+      body-width: 1000px
+      margin-width: 220px
 execute:
   echo: false
   warning: false
-params:
-  phenotype: ""
-  results_dir: ""
-  locus_annotated: ""
-  credsets: []
-  has_vep: false
-  has_hyprcoloc: false
-  has_flames: false
+jupyter: python3
 ---
 
 ```{python}
-import base64
+#| tags: [parameters]
+phenotype = ""
+files_dir = ""
+locus_annotated = ""
+credsets = []
+filter_stats = ""
+ldsc_h2 = ""
+has_vep = False
+has_hyprcoloc = False
+has_flames = False
+```
+
+```{python}
 from pathlib import Path
-from IPython.display import display, Markdown, HTML
+
 import pandas as pd
-import glob
+from report_helpers import *
 
-phenotype      = params["phenotype"]
-results_dir    = Path(params["results_dir"])
-locus_ann_path = Path(params["locus_annotated"])
-credset_paths  = [Path(f) for f in params["credsets"]]
-has_vep        = params["has_vep"]
-has_hyprcoloc  = params["has_hyprcoloc"]
-has_flames     = params["has_flames"]
+files = Path(files_dir)
+show(f'<p class="phenotype">Phenotype: <strong>{escape(phenotype)}</strong></p>')
 
-manhattan_dir  = results_dir / "plots" / "manhattan" / phenotype
-locus_plot_dir = results_dir / "plots" / "locus" / phenotype
-qc_plots_dir   = results_dir / "plots" / "qc" / phenotype
-vep_dir        = results_dir / "vep" / phenotype
-coloc_dir      = results_dir / "colocalization" / phenotype
+loci = pd.read_csv(locus_annotated, sep="\t")
+NO_HITS = "No variant reached genome-wide significance."
 
-POP_ORDER = ["all", "eur", "afr", "amr", "eas", "csa", "mid"]
 
-def pop_sort_key(name):
-    p = name.lower()
-    return POP_ORDER.index(p) if p in POP_ORDER else len(POP_ORDER)
-
-def tbl(df, max_rows=500):
-    return HTML(df.head(max_rows).to_html(
-        index=False, classes="table table-striped table-sm", border=0
-    ))
-
-def img_b64(path, caption="", width="100%"):
-    p = Path(path)
-    if not p.exists():
-        return ""
-    data = base64.b64encode(p.read_bytes()).decode()
-    mime = "image/png" if p.suffix == ".png" else f"image/{p.suffix.lstrip('.')}"
-    cap  = f"<figcaption style='text-align:center;font-size:0.85em'>{caption}</figcaption>" if caption else ""
-    return (f'<figure style="margin:0">'
-            f'<img src="data:{mime};base64,{data}" style="width:{width};max-width:900px"/>'
-            f'{cap}</figure>')
-
-display(Markdown(f"**Phenotype:** {phenotype}"))
+def population(path, suffix):
+    return Path(path).name[len(phenotype) + 1:-len(suffix)]
 ```
 
 ## Summary
 
 ```{python}
-if locus_ann_path.exists():
-    loci = pd.read_csv(locus_ann_path, sep="\t")
-    n_loci = len(loci)
-    n_pop_specific = int(loci["POPULATION_SPECIFIC"].sum()) if "POPULATION_SPECIFIC" in loci.columns else "N/A"
-    pops_with_hits = set()
-    if "POPULATIONS" in loci.columns:
-        for row in loci["POPULATIONS"].dropna():
-            pops_with_hits.update(row.split(";"))
-
-    summary_html = f"""
-<div style="display:flex;gap:20px;flex-wrap:wrap;margin-bottom:1em">
-  <div style="background:#e8f4fd;padding:16px 24px;border-radius:8px;min-width:140px;text-align:center">
-    <div style="font-size:2em;font-weight:bold">{n_loci}</div>
-    <div>GWS loci</div>
-  </div>
-  <div style="background:#e8f4fd;padding:16px 24px;border-radius:8px;min-width:140px;text-align:center">
-    <div style="font-size:2em;font-weight:bold">{len(pops_with_hits)}</div>
-    <div>Populations with hits</div>
-  </div>
-  <div style="background:#fff3cd;padding:16px 24px;border-radius:8px;min-width:140px;text-align:center">
-    <div style="font-size:2em;font-weight:bold">{n_pop_specific}</div>
-    <div>Population-specific loci</div>
-  </div>
-</div>
-"""
-    display(HTML(summary_html))
-else:
-    display(Markdown("> `locus_annotated.txt` not found — no lead variants identified."))
-    loci = pd.DataFrame()
+pops_with_hits = {p for row in loci["POPULATIONS"].dropna() for p in str(row).split(";")}
+items = [
+    (len(loci), "Genome-wide significant loci"),
+    (len(pops_with_hits), "Meta-analyses with hits"),
+    (int((loci["POPULATION_SPECIFIC"] == True).sum()), "Population-specific loci"),
+]
+if has_flames:
+    items.append((int((loci["PRIORITIZATION_METHOD"] == "FLAMES").sum()), "Loci with a FLAMES gene"))
+show(tiles(items))
+if loci.empty:
+    note(NO_HITS)
 ```
 
 ## Lead Variants
 
 ```{python}
-if not loci.empty:
-    display_cols = [c for c in [
-        "LOCUS", "CHR", "POS", "EA", "NEA", "BETA", "SE", "P",
-        "POPULATIONS", "POPULATION_SPECIFIC",
-        "NEAREST_GENE", "PRIORITIZED_GENE", "PRIORITIZATION_METHOD",
-    ] if c in loci.columns]
-
-    styled = loci[display_cols].copy()
-    # Format P-value
-    if "P" in styled.columns:
-        styled["P"] = styled["P"].apply(lambda x: f"{x:.2e}" if pd.notna(x) else "")
-
-    def highlight_pop_specific(row):
-        color = "background-color: #fff3cd"
-        val = row.get("POPULATION_SPECIFIC", False) if hasattr(row, "get") else False
-        return [color if val else ""] * len(row)
-
-    html_table = (
-        styled.style
-        .apply(highlight_pop_specific, axis=1)
-        .set_table_styles([
-            {"selector": "thead tr th", "props": [("background-color", "#045ea7"), ("color", "white"), ("padding", "8px")]},
-            {"selector": "td", "props": [("padding", "6px")]},
-        ])
-        .to_html()
-    )
-    display(HTML(html_table))
-    display(Markdown("*Yellow rows indicate population-specific loci (no EUR or cross-population hit).*"))
+if loci.empty:
+    note(NO_HITS)
 else:
-    display(Markdown("> No lead variants to display."))
+    cols = ["LOCUS", "CHR", "POS", "EA", "NEA", "BETA", "SE", "P", "POPULATIONS",
+            "PRIORITIZED_GENE", "PRIORITIZATION_METHOD"]
+    if has_flames:
+        cols += ["FLAMES_SCORE", "FLAMES_POPULATION"]
+    show(table(loci, cols + ["NEAREST_GENE"]))
+    if has_flames:
+        note("The prioritized gene is FLAMES's confident prediction from the ALL meta-analysis. "
+             "If there isn't one, it is the highest-scoring confident prediction from the other "
+             "meta-analyses, then the nearest gene.")
+    else:
+        note("FLAMES wasn't run, so the prioritized gene is the nearest gene.")
 ```
 
 ## Manhattan Plots
 
 ```{python}
 #| output: asis
-meta_manhattan = sorted(
-    glob.glob(str(manhattan_dir / f"{phenotype}-*-meta.manhattan.png")),
-    key=lambda f: pop_sort_key(
-        Path(f).name.replace(f"{phenotype}-", "").replace("-meta.manhattan.png", "")
-    )
-)
-
-if meta_manhattan:
-    md = "::: {.panel-tabset}\n\n"
-    for f in meta_manhattan:
-        pop = Path(f).name.replace(f"{phenotype}-", "").replace("-meta.manhattan.png", "").upper()
-        md += f"## {pop}\n\n"
-        md += img_b64(f, width="100%") + "\n\n"
-    md += ":::\n"
-    display(Markdown(md))
+suffix = "-meta.manhattan.png"
+plots = sorted(files.glob(f"{phenotype}-*{suffix}"), key=lambda f: pop_sort_key(population(f, suffix)))
+if plots:
+    tabs([(population(f, suffix).upper(),
+           figure(f, "Genome-wide significant variants (p ≤ 5 × 10⁻⁸) are red"))
+          for f in plots])
 else:
-    display(Markdown("> No meta-analysis Manhattan plots found."))
+    note("No Manhattan plots found.")
 ```
 
 ## Regional Locus Plots
 
 ```{python}
-locus_pngs = sorted(glob.glob(str(locus_plot_dir / "*.locus.png")))
+def locus_info(path):
+    # {CHR}-{start}-{end}-{gene}.locus.png
+    chrom, start, end, gene = path.name[:-len(".locus.png")].split("-", 3)
+    return int(chrom), int(start), int(end), gene
 
-if locus_pngs:
-    grid_html = '<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(480px,1fr));gap:16px">\n'
-    for f in locus_pngs:
-        name = Path(f).stem.replace(".locus", "")
-        # Filename: {CHR}-{start}-{end}-{gene}.locus.png
-        parts = name.split("-")
-        caption = parts[-1] if parts else name
-        grid_html += img_b64(f, caption=caption, width="100%") + "\n"
-    grid_html += "</div>\n"
-    display(HTML(grid_html))
+
+plots = sorted(files.glob("*.locus.png"), key=locus_info)
+if plots:
+    items = []
+    for f in plots:
+        chrom, start, end, gene = locus_info(f)
+        items.append((f"chr{chrom}:{start / 1e6:.2f}–{end / 1e6:.2f} Mb ({gene})", figure(f)))
+    show(viewer(items))
+    if len(plots) < len(loci):
+        note(f"{len(loci) - len(plots)} of {len(loci)} loci have no plot. See the LOCUS_PLOT task log.")
+elif loci.empty:
+    note(NO_HITS)
 else:
-    display(Markdown("> No regional locus plots found."))
+    note("No locus plots were made. See the LOCUS_PLOT task log.")
 ```
 
 ## Fine-Mapping
 
-### Credible Set Size Distribution
+### Credible set sizes
 
 ```{python}
-img_path = qc_plots_dir / f"{phenotype}.credset-sizes.png"
-html = img_b64(img_path, width="70%")
+html = figure(files / f"{phenotype}.credset-sizes.png", "99% credible set sizes by meta-analysis")
 if html:
-    display(HTML(html))
+    show(html)
 else:
-    display(Markdown("> Credset size plot not found."))
+    note(NO_HITS)
 ```
 
-### Single-Variant Credible Sets
+### Single-variant credible sets
 
 ```{python}
-# Load all credsets, identify loci where CS size = 1
-all_cred_frames = []
-for f in credset_paths:
-    try:
-        df = pd.read_csv(f, sep="\t")
-        if not df.empty:
-            all_cred_frames.append(df)
-    except Exception:
-        pass
+#| output: asis
+# Each meta-analysis is fine-mapped separately, and populations can share a
+# locus ID (chr:lead position). Count set sizes within each population.
+VEP_COLS = ["VEP_SYMBOL", "VEP_Consequence", "VEP_IMPACT", "VEP_VARIANT_CLASS"]
+items = []
+for path in sorted(credsets, key=lambda f: pop_sort_key(population(f, ".credset.txt"))):
+    pop = population(path, ".credset.txt")
+    cs = pd.read_csv(path, sep="\t")
+    singles = cs[cs.groupby("LOCUS")["SNPID"].transform("size") == 1]
 
-if all_cred_frames:
-    all_cred = pd.concat(all_cred_frames, ignore_index=True)
-    locus_sizes = all_cred.groupby("LOCUS").size()
-    singleton_loci = locus_sizes[locus_sizes == 1].index
-    singletons = all_cred[all_cred["LOCUS"].isin(singleton_loci)].copy()
+    vep_path = files / f"{phenotype}-{pop}.vep_annotated_credset.txt"
+    if has_vep and vep_path.exists():
+        vep = pd.read_csv(vep_path, sep="\t")
+        vep = vep[["SNPID"] + [c for c in VEP_COLS if c in vep.columns]].drop_duplicates("SNPID")
+        singles = singles.merge(vep, on="SNPID", how="left")
 
-    if has_vep:
-        vep_files = glob.glob(str(vep_dir / f"{phenotype}-*.vep_annotated_credset.txt"))
-        vep_frames = []
-        for vf in vep_files:
-            try:
-                vep_frames.append(pd.read_csv(vf, sep="\t"))
-            except Exception:
-                pass
-        if vep_frames:
-            vep_df = pd.concat(vep_frames, ignore_index=True)
-            vep_cols = ["SNPID", "VEP_SYMBOL", "VEP_Consequence", "VEP_IMPACT", "VEP_VARIANT_CLASS"]
-            vep_keep = [c for c in vep_cols if c in vep_df.columns]
-            singletons = singletons.merge(vep_df[vep_keep].drop_duplicates("SNPID"),
-                                          on="SNPID", how="left")
-
-    if not singletons.empty:
-        display_cols = [c for c in [
-            "SNPID", "rsID", "LOCUS", "CHR", "POS", "EA", "NEA",
-            "BETA", "SE", "NEAREST_GENE", "BF_PIP",
-            "VEP_SYMBOL", "VEP_Consequence", "VEP_IMPACT", "VEP_VARIANT_CLASS",
-        ] if c in singletons.columns]
-        singletons["BF_PIP"] = singletons["BF_PIP"].apply(lambda x: f"{x:.4f}" if pd.notna(x) else "")
-        display(Markdown(f"**{len(singletons)} single-variant credible set(s):**"))
-        display(tbl(singletons[display_cols]))
+    if singles.empty:
+        html = '<div class="note">There are no single-variant credible sets in this meta-analysis.</div>'
     else:
-        display(Markdown("> No single-variant credible sets found."))
+        html = table(singles, ["SNPID", "rsID", "LOCUS", "EA", "NEA", "BETA", "SE",
+                               "BF_PIP", "NEAREST_GENE"] + VEP_COLS)
+    items.append((f"{pop.upper()} ({len(singles)} of {cs['LOCUS'].nunique()})", html))
+
+if items:
+    tabs(items)
+    note("Each tab shows how many of that meta-analysis's credible sets contain one variant.")
 else:
-    display(Markdown("> No credset files available."))
+    note(NO_HITS)
 ```
 
 ## Population-Specific Loci
 
 ```{python}
-if not loci.empty and "POPULATION_SPECIFIC" in loci.columns:
-    pop_specific = loci[loci["POPULATION_SPECIFIC"] == True]
-    if not pop_specific.empty:
-        display_cols = [c for c in [
-            "LOCUS", "CHR", "POS", "EA", "NEA", "BETA", "SE", "P",
-            "POPULATIONS", "NEAREST_GENE", "PRIORITIZED_GENE",
-        ] if c in pop_specific.columns]
-        display(Markdown(f"**{len(pop_specific)} population-specific locus/loci** "
-                         f"(no EUR or cross-population hit):"))
-        display(tbl(pop_specific[display_cols]))
-    else:
-        display(Markdown("> No population-specific loci identified."))
+specific = loci[loci["POPULATION_SPECIFIC"] == True]
+if specific.empty:
+    note("There are no population-specific loci. These are loci found only in non-European "
+         "meta-analyses, not in EUR or ALL.")
 else:
-    display(Markdown("> Population-specific locus information not available."))
+    show(table(specific, ["LOCUS", "CHR", "POS", "EA", "NEA", "BETA", "SE", "P", "POPULATIONS",
+                          "PRIORITIZED_GENE", "PRIORITIZATION_METHOD"]))
 ```
 
 ## eQTL Colocalization
 
 ```{python}
-if has_hyprcoloc:
-    coloc_file = coloc_dir / f"{phenotype}.hyprcoloc.tsv"
-    if coloc_file.exists():
-        coloc = pd.read_csv(coloc_file, sep="\t")
-        # Filter to PP > 0.7
-        if "posterior_prob" in coloc.columns:
-            coloc = coloc[pd.to_numeric(coloc["posterior_prob"], errors="coerce") > 0.7]
-        if not coloc.empty:
-            display_cols = [c for c in [
-                "locus", "eqtl_gene", "eqtl_study", "traits",
-                "posterior_prob", "regional_prob", "candidate_snp",
-                "posterior_explained_by_snp",
-            ] if c in coloc.columns]
-            if "posterior_prob" in coloc.columns:
-                coloc["posterior_prob"] = coloc["posterior_prob"].apply(
-                    lambda x: f"{x:.3f}" if pd.notna(x) else ""
-                )
-            display(Markdown(f"**{len(coloc)} colocalising signal(s)** (posterior probability > 0.7):"))
-            display(tbl(coloc[display_cols]))
-        else:
-            display(Markdown("> No colocalisations with posterior probability > 0.7."))
-    else:
-        display(Markdown("> HyPrColoc results file not found."))
+coloc_path = files / f"{phenotype}.hyprcoloc.tsv"
+if not has_hyprcoloc:
+    note("eQTL colocalization wasn't run. Set params.eqtl_catalog_path to turn it on.")
+elif not coloc_path.exists():
+    note("There are no colocalization results. HyPrColoc only runs when the ALL meta-analysis has hits.")
 else:
-    display(Markdown(
-        "> :information_source: **eQTL colocalization was not run** for this phenotype.\n"
-        "> Set `params.eqtl_catalog_path` to enable HyPrColoc colocalization analysis."
-    ))
+    coloc = pd.read_csv(coloc_path, sep="\t")
+    if "posterior_prob" in coloc.columns:
+        coloc["posterior_prob"] = pd.to_numeric(coloc["posterior_prob"], errors="coerce")
+        coloc = coloc[coloc["posterior_prob"] > 0.7]
+    if coloc.empty:
+        note("No signals colocalized with a posterior probability above 0.7.")
+    else:
+        show(table(coloc, ["locus", "eqtl_gene", "eqtl_study", "traits", "posterior_prob",
+                           "regional_prob", "candidate_snp", "posterior_explained_by_snp"]))
 ```

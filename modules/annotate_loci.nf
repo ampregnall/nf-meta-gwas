@@ -5,20 +5,26 @@ process ANNOTATE_LOCI {
     publishDir { "${launchDir}/results/lead-variants/${meta.phenotype}" }, mode: 'copy'
 
     input:
-        tuple val(meta), path(locus_summary), path(credsets), val(flames_scores_dirs)
+        // credsets and the FLAMES inputs are empty lists when there are none
+        tuple val(meta),
+              path(locus_summary),
+              path(credsets),
+              val(flames_populations),
+              path(flames_dirs, stageAs: 'flames??/*')
 
     output:
         tuple val(meta), path("*.locus_annotated.txt"), emit: locus_annotated
 
     script:
     def prefix = "${meta.phenotype}"
-    def flamesArg = (flames_scores_dirs instanceof List && flames_scores_dirs.size() > 0)
-        ? "--flames_scores ${flames_scores_dirs.join(' ')}"
-        : ""
+    def dirs        = flames_dirs instanceof List ? flames_dirs : [flames_dirs]
+    def pairs       = [flames_populations, dirs].transpose().collect { pop, dir -> "${pop}=${dir}" }
+    def flamesArg   = pairs  ? "--flames ${pairs.join(' ')}" : ""
+    def credsetsArg = credsets ? "--credsets ${credsets}"    : ""
     """
     annotate_loci.py \
         --locus_summary ${locus_summary} \
-        --credsets ${credsets} \
+        ${credsetsArg} \
         ${flamesArg} \
         --output ${prefix}.locus_annotated.txt
     """

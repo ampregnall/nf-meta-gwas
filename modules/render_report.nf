@@ -7,12 +7,14 @@ process RENDER_REPORT {
     input:
         tuple val(meta),
               path(locus_annotated),
-              path(credsets),
+              path(credsets),          // empty list when there are no GWS hits
               path(filter_stats),
               path(ldsc_h2),
               val(has_vep),
               val(has_hyprcoloc),
-              val(has_flames)
+              val(has_flames),
+              path(report_files, stageAs: 'report_files/*')
+        path(templates, stageAs: 'templates')
 
     output:
         tuple val(meta), path("*.qc.html"),      emit: qc_report
@@ -20,22 +22,22 @@ process RENDER_REPORT {
 
     script:
     def prefix      = "${meta.phenotype}"
-    def results_dir = "${launchDir}/results"
+    def credsetsArg = credsets ? "--credsets ${credsets}" : ""
     def vepFlag     = has_vep       ? "--has_vep"       : ""
     def hyprFlag    = has_hyprcoloc ? "--has_hyprcoloc" : ""
     def flamesFlag  = has_flames    ? "--has_flames"    : ""
     """
     render_reports.py \\
         --phenotype       ${prefix} \\
-        --results_dir     ${results_dir} \\
+        --files_dir       report_files \\
         --locus_annotated ${locus_annotated} \\
-        --credsets        ${credsets} \\
+        ${credsetsArg} \\
         --filter_stats    ${filter_stats} \\
         --ldsc_h2         ${ldsc_h2} \\
         ${vepFlag} \\
         ${hyprFlag} \\
         ${flamesFlag} \\
-        --templates_dir   ${projectDir}/assets/reports \\
+        --templates_dir   ${templates} \\
         --output_prefix   ${prefix}
     """
 

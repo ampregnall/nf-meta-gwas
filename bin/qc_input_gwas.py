@@ -7,20 +7,15 @@ matplotlib.use("Agg")
 import argparse
 import numpy as np
 import pandas as pd
-import warnings
 from scipy import stats
-import plotnine as p9
 from plotnine import (
     ggplot, aes, geom_violin, geom_histogram, geom_density, geom_line,
     geom_hline, scale_fill_identity, scale_x_discrete, scale_x_continuous,
-    scale_y_continuous, labs, theme_classic, theme, element_text,
+    scale_y_continuous, coord_cartesian, theme, element_text,
 )
 
-FIG_WIDTH = 8
-FIG_HEIGHT = 5
-DPI = 300
-COLOR_ODD = "#045ea7"
-COLOR_EVEN = "#82afd3"
+from plot_style import BLUE, BLUE_LIGHT, MUTED, count_labels, save_plot, theme_report
+
 N_DENSITY_MAX = 200_000
 N_VIOLIN_PER_CHR = 5_000
 
@@ -68,7 +63,7 @@ def precision_sample_size_plot(df):
     ).reset_index(drop=True)
     chrs = sorted(sub["CHR"].unique())
     sub["CHR_f"] = pd.Categorical(sub["CHR"].astype(str), categories=[str(c) for c in chrs], ordered=True)
-    sub["fill"] = sub["CHR"].map(lambda c: COLOR_ODD if c % 2 == 1 else COLOR_EVEN)
+    sub["fill"] = sub["CHR"].map(lambda c: BLUE if c % 2 == 1 else BLUE_LIGHT)
     return (
         ggplot(sub, aes(x="CHR_f", y="metric", fill="fill"))
         + geom_violin(color="none", alpha=0.85, scale="width")
@@ -77,14 +72,10 @@ def precision_sample_size_plot(df):
         + scale_y_continuous(name=r"log₁₀(SE × √N)")
         + geom_hline(
             yintercept=float(sub["metric"].median()),
-            linetype="dashed", color="#444444", size=0.4
+            linetype="dashed", color=MUTED, size=0.6
         )
-        + theme_classic()
-        + theme(
-            figure_size=(FIG_WIDTH, FIG_HEIGHT),
-            axis_text_x=element_text(size=7),
-            axis_title=element_text(size=10),
-        )
+        + theme_report()
+        + theme(axis_text_x=element_text(size=10))
     )
 
 
@@ -94,11 +85,11 @@ def eaf_distribution_plot(df):
     sub = df[[col]].rename(columns={col: "eaf"}).dropna()
     return (
         ggplot(sub, aes(x="eaf"))
-        + geom_histogram(bins=50, fill=COLOR_ODD, color="white", alpha=0.85)
-        + scale_x_continuous(name="Effect allele frequency", limits=(0, 1))
-        + scale_y_continuous(name="Variant count")
-        + theme_classic()
-        + theme(figure_size=(FIG_WIDTH, FIG_HEIGHT), axis_title=element_text(size=10))
+        + geom_histogram(binwidth=0.02, boundary=0, fill=BLUE, color="white", size=0.3)
+        + scale_x_continuous(name="Effect allele frequency")
+        + coord_cartesian(xlim=(0, 1))
+        + scale_y_continuous(name="Variants", labels=count_labels)
+        + theme_report()
     )
 
 
@@ -113,15 +104,14 @@ def zscore_distribution_plot(df):
     normal_df = pd.DataFrame({"Z": zrange, "density": stats.norm.pdf(zrange)})
     return (
         ggplot(sub, aes(x="Z"))
-        + geom_density(fill=COLOR_EVEN, color=COLOR_ODD, alpha=0.5, size=0.6)
+        + geom_density(fill=BLUE_LIGHT, color=BLUE, alpha=0.5, size=0.6)
         + geom_line(
             data=normal_df, mapping=aes(x="Z", y="density"),
-            color="#cc0000", linetype="dashed", size=0.7
+            color=MUTED, linetype="dashed", size=1
         )
         + scale_x_continuous(name="Z-score", limits=(z_min, z_max))
         + scale_y_continuous(name="Density")
-        + theme_classic()
-        + theme(figure_size=(FIG_WIDTH, FIG_HEIGHT), axis_title=element_text(size=10))
+        + theme_report()
     )
 
 
@@ -132,11 +122,10 @@ def beta_distribution_plot(df):
         sub = sub.sample(N_DENSITY_MAX, random_state=42)
     return (
         ggplot(sub, aes(x="BETA"))
-        + geom_histogram(bins=100, fill=COLOR_ODD, color="white", alpha=0.85)
+        + geom_histogram(bins=100, fill=BLUE, color="white", size=0.2)
         + scale_x_continuous(name="Effect size (BETA)")
-        + scale_y_continuous(name="Variant count")
-        + theme_classic()
-        + theme(figure_size=(FIG_WIDTH, FIG_HEIGHT), axis_title=element_text(size=10))
+        + scale_y_continuous(name="Variants", labels=count_labels)
+        + theme_report()
     )
 
 
@@ -162,16 +151,6 @@ def write_qc_summary(df, prefix, phenotype, cohort, population):
     if "N" in df.columns:
         row["median_n"] = float(df["N"].dropna().median())
     pd.DataFrame([row]).to_csv(f"{prefix}.qc-summary.tsv", sep="\t", index=False)
-
-
-def save_plot(plot, prefix, suffix):
-    for ext in ("png", "pdf"):
-        with warnings.catch_warnings():
-            warnings.simplefilter("ignore")
-            p9.ggsave(
-                plot, filename=f"{prefix}.{suffix}.{ext}",
-                dpi=DPI, width=FIG_WIDTH, height=FIG_HEIGHT,
-            )
 
 
 def main():
