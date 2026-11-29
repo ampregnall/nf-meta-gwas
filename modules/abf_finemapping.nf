@@ -7,7 +7,6 @@ record Meta {
 
 process ABF_FINEMAPPING {
     cpus 1
-    container 'ghcr.io/ampregnall/nf-meta-gwas/meta-analysis:latest'
     clusterOptions { "-R \"rusage[mem=${32000 * task.attempt}]\"" }
     maxRetries 4
     errorStrategy { task.exitStatus in 137..140 ? 'retry' : 'finish' }

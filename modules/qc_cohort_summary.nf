@@ -6,7 +6,6 @@ record Meta {
 
 process QC_COHORT_SUMMARY {
     cpus 1
-    container 'ghcr.io/ampregnall/nf-meta-gwas/gwaslab:latest'
     clusterOptions "-R \"rusage[mem=8000]\""
 
     input:

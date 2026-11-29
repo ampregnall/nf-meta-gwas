@@ -10,7 +10,6 @@ record Meta {
 
 process MUNGE_SUMSTATS {
     cpus 4
-    container 'ghcr.io/ampregnall/nf-meta-gwas/gwaslab:latest'
     clusterOptions { "-R \"rusage[mem=${48000 * task.attempt}]\"" }
     maxRetries 4
     errorStrategy { task.exitStatus in 137..140 ? 'retry' : 'finish' }

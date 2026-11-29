@@ -35,7 +35,10 @@ jobs:
           version: '26.10.7'
 
       - name: Lint
-        run: nextflow lint main.nf modules nextflow.config conf/voltron.config conf/slurm.config conf/reports.config
+        run: nextflow lint main.nf modules nextflow.config conf/*.config
+
+      - name: Container versions
+        run: tests/stub/check_containers.sh
 
       - name: File name escaping
         run: tests/stub/check_joins.sh

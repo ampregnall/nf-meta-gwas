@@ -6,7 +6,6 @@ record Meta {
 
 process COLLECT_LEAD_VARIANTS {
     cpus 1
-    container 'ghcr.io/ampregnall/nf-meta-gwas/gwaslab:latest'
 
     input:
         tuple(meta: Meta, lead_files: List<Path>)

@@ -8,7 +8,6 @@ record Meta {
 
 process PLOT_GWAS {
     cpus 2
-    container 'ghcr.io/ampregnall/nf-meta-gwas/gwaslab:latest'
     clusterOptions { "-R \"rusage[mem=${8000 * task.attempt}]\"" }
     maxRetries 2
     errorStrategy { task.exitStatus in 137..140 ? 'retry' : 'finish' }

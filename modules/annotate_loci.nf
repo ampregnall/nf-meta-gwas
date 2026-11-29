@@ -6,7 +6,6 @@ record Meta {
 
 process ANNOTATE_LOCI {
     cpus 1
-    container 'ghcr.io/ampregnall/nf-meta-gwas/gwaslab:latest'
     clusterOptions "-R \"rusage[mem=4000]\""
 
     input:

@@ -377,9 +377,9 @@ results/
 | `docker` | Uses Docker |
 | `apptainer` | Uses Apptainer. Set `NXF_APPTAINER_CACHEDIR` to choose where images are saved |
 | `apple` | Uses [Apple container](https://github.com/apple/container) on Apple silicon. Untested |
-| `voltron` | Runs on Voltron (LSF, `voltron_normal` queue) with Apptainer. Settings and reference files are in `conf/voltron.config` |
+| `voltron` | Runs on Voltron (LSF, `voltron_normal` queue) with Apptainer, and saves run reports. Settings and reference files are in `conf/voltron.config` |
 | `slurm` | Example for a SLURM cluster, in `conf/slurm.config`. Add your partition, account, and memory with `-c` |
-| `reports` | Saves run reports. Check the images first (see [Run reports](#run-reports)) |
+| `reports` | Saves [run reports](#run-reports). Already on for `voltron` |
 | `test` | Stub runs only (`-stub`). Uses placeholder files, and publishes no results or reports |
 
 Except for `voltron` and `test`, profiles don't set reference files, so set them yourself.
@@ -388,12 +388,12 @@ Use one of these combinations. Except where noted, the order doesn't matter:
 
 | Use | For |
 |-----|-----|
-| `voltron` or `voltron,apptainer` | Voltron. Both have the same settings |
+| `voltron`, `voltron,apptainer`, or `voltron,reports` | Voltron. All have the same settings |
 | `docker`, `apptainer`, or `apple` | A single computer |
 | `slurm,apptainer` | A SLURM cluster |
 | `test` | Checking the workflow, with `-stub` |
 | `test,docker` | Running the stubs in containers, with `-stub`. This downloads the images |
-| Any of these except `test` or `test,docker`, plus `reports` | Also saving run reports |
+| Any other row above except `test` and `test,docker`, plus `reports` | Also saving run reports |
 | `test,reports` | Testing the reports, with `-stub`. Put `test` first, because `test` turns reports off |
 
 Nextflow applies profiles in the order you list them. Don't combine `voltron` with `slurm`, `test`, or another container profile. If you combine `slurm` and `voltron`, the run stops or uses the wrong scheduler. Only one container profile can be on at a time.
@@ -404,22 +404,15 @@ Nextflow applies profiles in the order you list them. Don't combine `voltron` wi
 
 ### Run reports
 
-Add `reports` to save a trace file, an execution report, and a timeline for each run:
+Run reports are a trace file, an execution report, and a timeline. `voltron` always saves them. For other profiles, add `reports`:
 
 ```bash
-nextflow run main.nf --input assets/samplesheet.csv -profile voltron,reports
+nextflow run main.nf --input assets/samplesheet.csv -profile docker,reports
 ```
 
 They're saved in `pipeline_info/` in the output folder (`results/`, or the folder you set with `-output-dir`). Filenames include a timestamp, so later runs, including `-resume`, don't replace them. With `-resume`, cached tasks are listed with the values from the run that created them.
 
-**Check the images first.** To measure memory, Nextflow needs `ps` in every image, and tasks fail in images without it. The base images for `magma`, `pops`, and `flames` don't include `ps`, so MAGMA, PoPS, and FLAMES tasks will fail until those images are rebuilt with the `procps` package. To check the images on Voltron, run this in the pipeline folder:
-
-```bash
-module load apptainer
-for img in containers/*.img; do
-  apptainer exec "$img" sh -c 'command -v ps' > /dev/null || echo "No ps: $img"
-done
-```
+To measure memory, Nextflow needs `ps` in every image, and tasks fail in images without it. All of our pinned images have it, and CI checks them. If you use your own image, make sure it has `ps`.
 
 **Limits of the memory numbers:**
 
@@ -433,15 +426,25 @@ done
 
 ## Containers
 
-All containers are built automatically via GitHub Actions on push to `main` or when a versioned tag (`{tool}-v*`) is pushed.
+`conf/containers.config` sets the container for every process. Our images are pinned to exact versions, so rebuilding an image doesn't change your results. Processes that aren't listed there use gwaslab, including the `COLLECT_*` steps.
 
-| Container | Image | Description |
+GitHub Actions builds and publishes all of our images as `:latest` when a change to `containers/` is merged to `main`, or when a versioned tag (`{tool}-v*`) is pushed. CI builds and tests changed images before then, without publishing them. **The pipeline doesn't use newly published images until you pin them:**
+
+1. Wait for the build on `main` to finish.
+2. Run `containers/pin.sh`. It updates `conf/containers.config` to the published versions.
+3. Open a PR, so CI tests those exact versions.
+
+A container's tasks run again when its pinned version changes, along with the tasks that use their results. With Apptainer, each version is saved as a separate file, so you don't need to delete old images.
+
+| Container | Image (pinned in `conf/containers.config`) | Description |
 |-----------|-------|-------------|
-| gwaslab | `ghcr.io/ampregnall/nf-meta-gwas/gwaslab:latest` | GWASLab, bcftools, tabix, plotnine — munging, harmonization, plotting |
-| meta-analysis | `ghcr.io/ampregnall/nf-meta-gwas/meta-analysis:latest` | R with tidyverse, arrow, box — meta-analysis, fine-mapping, FLAMES input prep |
-| magma | `ghcr.io/ampregnall/nf-meta-gwas/magma:latest` | MAGMA v1.10 static binary + pandas |
-| pops | `ghcr.io/ampregnall/nf-meta-gwas/pops:latest` | PoPS pinned to FinucaneLab/pops@76eb86c |
-| flames | `ghcr.io/ampregnall/nf-meta-gwas/flames:latest` | FLAMES pinned to ampregnall/FLAMES@7fc943c |
+| gwaslab | `ghcr.io/ampregnall/nf-meta-gwas/gwaslab` | GWASLab, bcftools, tabix, plotnine — munging, harmonization, plotting |
+| meta-analysis | `ghcr.io/ampregnall/nf-meta-gwas/meta-analysis` | R with tidyverse, arrow, box, HyPrColoc — meta-analysis, fine-mapping, colocalization, FLAMES input prep |
+| magma | `ghcr.io/ampregnall/nf-meta-gwas/magma` | MAGMA v1.10 static binary + pandas |
+| pops | `ghcr.io/ampregnall/nf-meta-gwas/pops` | PoPS pinned to FinucaneLab/pops@76eb86c |
+| flames | `ghcr.io/ampregnall/nf-meta-gwas/flames` | FLAMES pinned to ampregnall/FLAMES@7fc943c |
+| reports | `ghcr.io/ampregnall/nf-meta-gwas/reports` | Quarto — HTML reports |
+| VEP | `ensemblorg/ensembl-vep:release_113.4` | Not built here. Must match the release in `params.vep_cache` |
 
 ---
 
