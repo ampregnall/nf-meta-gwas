@@ -22,8 +22,9 @@ RUN Rscript -e "install.packages(c('logger', 'argparse', 'box'), repos = 'https:
 # Install specific RcppEigen version required by HyPrColoc
 RUN Rscript -e "remotes::install_version('RcppEigen', version = '0.3.3.9.3', repos = 'https://cloud.r-project.org')"
 
-# Install HyPrColoc from GitHub. upgrade = 'never' keeps the RcppEigen version above.
-RUN Rscript -e "remotes::install_github('jrs95/hyprcoloc@0348bbdd977be731d82e4efda115a9bed63cd44f', build_vignettes = FALSE, upgrade = 'never')"
+# Install HyPrColoc at a fixed commit. install_github() uses GitHub's API, which
+# sometimes returns 403 in CI. upgrade = 'never' keeps the RcppEigen version above.
+RUN Rscript -e "remotes::install_url('https://github.com/jrs95/hyprcoloc/archive/0348bbdd977be731d82e4efda115a9bed63cd44f.tar.gz', build_vignettes = FALSE, upgrade = 'never')"
 
 # R only warns when a package fails to install, so check that every package works.
 # This stops a broken image from being published.
