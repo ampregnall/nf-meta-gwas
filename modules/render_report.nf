@@ -1,27 +1,39 @@
+nextflow.enable.types = true
+
+record Meta {
+    phenotype: String
+}
+
 process RENDER_REPORT {
     cpus 2
     container 'ghcr.io/ampregnall/nf-meta-gwas/reports:latest'
-    clusterOptions { "-R \"rusage[mem=8000]\"" }
+    clusterOptions "-R \"rusage[mem=8000]\""
 
     input:
-        tuple val(meta),
-              path(locus_annotated),
-              path(credsets),          // empty list when there are no GWS hits
-              path(filter_stats),
-              path(ldsc_h2),
-              val(has_vep),
-              val(has_hyprcoloc),
-              val(has_flames),
-              path(report_files, stageAs: 'report_files/*')
-        path(templates, stageAs: 'templates')
+        tuple(
+            meta: Meta,
+            locus_annotated: Path,
+            credsets: List<Path>,  // empty list when there are no GWS hits
+            filter_stats: Path,
+            ldsc_h2: Path,
+            has_vep: Boolean,
+            has_hyprcoloc: Boolean,
+            has_flames: Boolean,
+            report_files: List<Path>
+        )
+        templates: Path
+
+    stage:
+        stageAs report_files, 'report_files/*'
+        stageAs templates, 'templates'
 
     output:
-        tuple val(meta), path("*.qc.html"),      emit: qc_report
-        tuple val(meta), path("*.results.html"), emit: results_report
+        qc_report: Tuple<Meta, Path> = tuple(meta, file("*.qc.html"))
+        results_report: Tuple<Meta, Path> = tuple(meta, file("*.results.html"))
 
     script:
     def prefix      = "${meta.phenotype}"
-    def credsetsArg = credsets ? "--credsets ${credsets}" : ""
+    def credsetsArg = credsets ? "--credsets ${credsets.join(' ')}" : ""
     def vepFlag     = has_vep       ? "--has_vep"       : ""
     def hyprFlag    = has_hyprcoloc ? "--has_hyprcoloc" : ""
     def flamesFlag  = has_flames    ? "--has_flames"    : ""

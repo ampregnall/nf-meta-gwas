@@ -1,3 +1,9 @@
+nextflow.enable.types = true
+
+record Meta {
+    phenotype: String
+}
+
 process LOCUS_PLOT {
     cpus 4
     container 'ghcr.io/ampregnall/nf-meta-gwas/gwaslab:latest'
@@ -6,11 +12,11 @@ process LOCUS_PLOT {
     errorStrategy { task.exitStatus in 137..140 ? 'retry' : 'finish' }
 
     input:
-        tuple val(meta), path(locus_summary), path(sumstats_files)
+        tuple(meta: Meta, locus_summary: Path, sumstats_files: List<Path>)
 
     output:
-        tuple val(meta), path("*.locus.png"), optional: true, emit: png
-        tuple val(meta), path("*.locus.pdf"), optional: true, emit: pdf
+        png: Tuple<Meta, Set<Path>> = tuple(meta, files("*.locus.png", optional: true))
+        pdf: Tuple<Meta, Set<Path>> = tuple(meta, files("*.locus.pdf", optional: true))
 
     script:
     def vcf_map = params.population_vcf + [all: params.population_vcf.eur]
@@ -18,7 +24,7 @@ process LOCUS_PLOT {
     """
     locus_plot.py \
         --locus_summary ${locus_summary} \
-        --sumstats ${sumstats_files} \
+        --sumstats ${sumstats_files.join(' ')} \
         --phenotype ${meta.phenotype} \
         --gtf ${params.gtf} \
         --population_vcf_map '${vcf_map_json}'
