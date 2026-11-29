@@ -1,7 +1,7 @@
 process RENDER_REPORT {
     cpus 2
     container 'ghcr.io/ampregnall/nf-meta-gwas/reports:latest'
-    clusterOptions = { "-R \"rusage[mem=8000]\"" }
+    clusterOptions { "-R \"rusage[mem=8000]\"" }
     publishDir { "${launchDir}/results/reports/${meta.phenotype}" }, mode: 'copy'
 
     input:

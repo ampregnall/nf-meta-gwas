@@ -1,7 +1,7 @@
 process ANNOTATE_LOCI {
     cpus 1
     container 'ghcr.io/ampregnall/nf-meta-gwas/gwaslab:latest'
-    clusterOptions = "-R \"rusage[mem=4000]\""
+    clusterOptions "-R \"rusage[mem=4000]\""
     publishDir { "${launchDir}/results/lead-variants/${meta.phenotype}" }, mode: 'copy'
 
     input:

@@ -100,7 +100,7 @@ Raw summary statistics (per cohort × population)
 
 | Tool | Minimum version |
 |------|----------------|
-| [Nextflow](https://www.nextflow.io/docs/latest/install.html) | 24.04 |
+| [Nextflow](https://www.nextflow.io/docs/latest/install.html) | 26.10 |
 | [Apptainer](https://apptainer.org/docs/user/latest/quick_start.html) | 1.3 |
 
 Container images are pulled automatically from the GitHub Container Registry (`ghcr.io/ampregnall/nf-meta-gwas`) and cached locally. No manual installation of R or Python packages is required.

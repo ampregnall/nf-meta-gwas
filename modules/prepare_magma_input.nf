@@ -1,7 +1,7 @@
 process PREPARE_MAGMA_INPUT {
     cpus 1
     container 'ghcr.io/ampregnall/nf-meta-gwas/magma:latest'
-    clusterOptions = { "-R \"rusage[mem=8000]\"" }
+    clusterOptions { "-R \"rusage[mem=8000]\"" }
 
     publishDir(
         { "${launchDir}/results/magma/${meta.phenotype}" },

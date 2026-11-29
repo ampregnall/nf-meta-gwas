@@ -1,7 +1,7 @@
 process LOCUS_PLOT {
     cpus 4
     container 'ghcr.io/ampregnall/nf-meta-gwas/gwaslab:latest'
-    clusterOptions = { "-R \"rusage[mem=${32000 * task.attempt}]\"" }
+    clusterOptions { "-R \"rusage[mem=${32000 * task.attempt}]\"" }
     maxRetries 2
     errorStrategy { task.exitStatus in 137..140 ? 'retry' : 'finish' }
     publishDir { "${launchDir}/results/plots/locus/${meta.phenotype}" }, mode: 'copy'

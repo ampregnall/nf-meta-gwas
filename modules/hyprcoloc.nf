@@ -1,7 +1,7 @@
 process HYPRCOLOC {
     cpus 1
     container 'ghcr.io/ampregnall/nf-meta-gwas/meta-analysis:latest'
-    clusterOptions = { "-R \"rusage[mem=${16000 * task.attempt}]\"" }
+    clusterOptions { "-R \"rusage[mem=${16000 * task.attempt}]\"" }
     maxRetries 2
     errorStrategy { task.exitStatus in 137..140 ? 'retry' : 'finish' }
 
