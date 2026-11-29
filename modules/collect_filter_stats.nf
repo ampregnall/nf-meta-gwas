@@ -1,16 +1,22 @@
+nextflow.enable.types = true
+
+record Meta {
+    phenotype: String
+}
+
 process COLLECT_FILTER_STATS {
     cpus 1
 
     input:
-        tuple val(meta), path(filter_stats_files)
+        tuple(meta: Meta, filter_stats_files: List<Path>)
 
     output:
-        tuple val(meta), path("*.filter_stats.txt"), emit: filter_stats
+        filter_stats: Tuple<Meta, Path> = tuple(meta, file("*.filter_stats.txt"))
 
     script:
     def prefix = "${meta.phenotype}"
     """
-    awk 'NR==1 || FNR>1' ${filter_stats_files} > ${prefix}.filter_stats.txt
+    awk 'NR==1 || FNR>1' ${filter_stats_files.join(' ')} > ${prefix}.filter_stats.txt
     """
 
     stub:
