@@ -441,7 +441,7 @@ All containers are built automatically via GitHub Actions on push to `main` or w
 | meta-analysis | `ghcr.io/ampregnall/nf-meta-gwas/meta-analysis:latest` | R with tidyverse, arrow, box — meta-analysis, fine-mapping, FLAMES input prep |
 | magma | `ghcr.io/ampregnall/nf-meta-gwas/magma:latest` | MAGMA v1.10 static binary + pandas |
 | pops | `ghcr.io/ampregnall/nf-meta-gwas/pops:latest` | PoPS pinned to FinucaneLab/pops@76eb86c |
-| flames | `ghcr.io/ampregnall/nf-meta-gwas/flames:latest` | FLAMES pinned to ampregnall/FLAMES@2008304 |
+| flames | `ghcr.io/ampregnall/nf-meta-gwas/flames:latest` | FLAMES pinned to ampregnall/FLAMES@7fc943c |
 
 ---
 
