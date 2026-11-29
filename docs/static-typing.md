@@ -38,7 +38,7 @@ Types with a `Map` add little. With records, lint catches misspelled fields, so 
 4. For a list of files, use `List<Path>`. Don't use `Iterable<Path>` inside a tuple: the files aren't staged, and there's no warning. Put them in the command with `files.collect { f -> "${f}" }.join(' ')`. Plain `files.join(' ')` doesn't escape special characters in file names, which can leave out a file without an error. `tests/stub/check_joins.sh` checks for this.
 5. An optional output always emits, even with no files: callers get `[meta, []]`. The old style emitted nothing. Check that they can handle an empty list.
 6. Keep output names the same, so `main.nf` doesn't need to change.
-7. If lint says a directive's closure isn't needed, remove it, unless it uses `task`. Check that the LSF request is still the same: use `rusage`, with no `-M`.
+7. Set memory with a `mem_*` label, not in the module, and run `tests/lsf/check_lsf.sh`. If lint says a directive's closure isn't needed, remove it, unless it uses `task`.
 8. Run lint and every script in `tests/stub/`. Compare the old and new outputs from the real script.
 
 ## Limits

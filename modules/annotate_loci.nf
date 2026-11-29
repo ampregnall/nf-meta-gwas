@@ -6,7 +6,7 @@ record Meta {
 
 process ANNOTATE_LOCI {
     cpus 1
-    clusterOptions "-R \"rusage[mem=4000]\""
+    label 'mem_4'
 
     input:
         // credsets and the FLAMES inputs are empty lists when there are none. credsets
