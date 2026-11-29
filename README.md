@@ -306,7 +306,7 @@ results/
 
 **QQ plots** — ggplot-style, observed vs expected `-log₁₀(p)`. Points below `-log₁₀(p) = 1` are downsampled to 5% for plotting efficiency while preserving correct expected quantiles.
 
-**Meta-analysis output** (`data/meta-analysis/`) columns: `SNPID`, `CHR`, `POS`, `rsID`, `EA`, `NEA`, `BETA`, `SE`, `P`, `Z`, `MLOG10P`, `EAF`, `N_CONTRIBUTIONS`, `N` (+ `N_CASE`, `N_CONTROL` for binary traits), `Q`, `Q_DF`, `Q_PVAL`, `I2`, `MAF`. The `MLOG10P` column is computed natively from the Z-score using `pnorm(|Z|, lower.tail=FALSE, log.p=TRUE)` to avoid floating-point underflow for highly significant loci.
+**Meta-analysis output** (`results/meta-analysis/`) columns: `SNPID`, `CHR`, `POS`, `rsID`, `EA`, `NEA`, `BETA`, `SE`, `P`, `Z`, `MLOG10P`, `EAF`, `N_CONTRIBUTIONS`, `N` (+ `N_CASE`, `N_CONTROL` for binary traits), `Q`, `Q_DF`, `Q_PVAL`, `I2`, `MAF`. The `MLOG10P` column is computed natively from the Z-score using `pnorm(|Z|, lower.tail=FALSE, log.p=TRUE)` to avoid floating-point underflow for highly significant loci.
 
 **`lead.variants.txt`** — genome-wide significant loci annotated with nearest gene (gwaslab format)
 
