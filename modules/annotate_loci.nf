@@ -1,25 +1,37 @@
+nextflow.enable.types = true
+
+record Meta {
+    phenotype: String
+}
+
 process ANNOTATE_LOCI {
     cpus 1
     container 'ghcr.io/ampregnall/nf-meta-gwas/gwaslab:latest'
     clusterOptions "-R \"rusage[mem=4000]\""
 
     input:
-        // credsets and the FLAMES inputs are empty lists when there are none
-        tuple val(meta),
-              path(locus_summary),
-              path(credsets),
-              val(flames_populations),
-              path(flames_dirs, stageAs: 'flames??/*')
+        // credsets and the FLAMES inputs are empty lists when there are none. credsets
+        // is a List because Nextflow warns when a Bag input gets an empty list. The
+        // FLAMES inputs are matched by position, so they must keep their order.
+        tuple(
+            meta: Meta,
+            locus_summary: Path,
+            credsets: List<Path>,
+            flames_populations: List<String>,
+            flames_dirs: List<Path>
+        )
+
+    stage:
+        stageAs flames_dirs, 'flames??/*'
 
     output:
-        tuple val(meta), path("*.locus_annotated.txt"), emit: locus_annotated
+        locus_annotated: Tuple<Meta, Path> = tuple(meta, file("*.locus_annotated.txt"))
 
     script:
     def prefix = "${meta.phenotype}"
-    def dirs        = flames_dirs instanceof List ? flames_dirs : [flames_dirs]
-    def pairs       = [flames_populations, dirs].transpose().collect { pop, dir -> "${pop}=${dir}" }
+    def pairs       = flames_populations.withIndex().collect { pop, i -> "${pop}=${flames_dirs[i]}" }
     def flamesArg   = pairs  ? "--flames ${pairs.join(' ')}" : ""
-    def credsetsArg = credsets ? "--credsets ${credsets}"    : ""
+    def credsetsArg = credsets ? "--credsets ${credsets.join(' ')}" : ""
     """
     annotate_loci.py \
         --locus_summary ${locus_summary} \
