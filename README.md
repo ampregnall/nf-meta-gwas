@@ -137,6 +137,8 @@ nextflow run main.nf -stub -profile test
 nextflow run main.nf -stub -profile test -params-file tests/stub/core.json
 ```
 
+To also check that every phenotype gets its reports and nothing is published, run `tests/stub/check.sh`. CI runs lint, this check, and the R tests on every pull request.
+
 This checks how the processes connect, not the analysis results. The `test` profile runs locally and doesn't publish outputs. Always use it with `-stub`, and don't combine it with `voltron`.
 
 ---

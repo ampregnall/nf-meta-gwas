@@ -1,0 +1,59 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  NXF_ANSI_LOG: 'false'
+
+jobs:
+  nextflow:
+    name: Lint and stub tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Nextflow
+        uses: nf-core/setup-nextflow@c66f1bfa2dc817ae23f4b34eaa26fa5f1453ca71  # v3.1.0
+        with:
+          version: '26.10.7'
+
+      - name: Lint
+        run: nextflow lint main.nf modules nextflow.config
+
+      - name: Stub test, all optional modules on
+        run: tests/stub/check.sh
+
+      - name: Stub test, optional modules off
+        run: tests/stub/check.sh -params-file "$GITHUB_WORKSPACE/tests/stub/core.json"
+
+  r-tests:
+    name: R tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+
+      # Run in the same image as the pipeline's R processes
+      - name: Credible set tests
+        run: >
+          docker run --rm -v "$GITHUB_WORKSPACE:/repo:ro" -w /repo
+          ghcr.io/ampregnall/nf-meta-gwas/meta-analysis:latest
+          Rscript -e 'testthat::test_file("tests/R/test_credsets.R", stop_on_failure = TRUE)'
