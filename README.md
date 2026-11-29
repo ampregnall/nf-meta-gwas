@@ -146,6 +146,21 @@ This checks how the processes connect, not the analysis results. The `test` prof
 
 New modules use static types. See [docs/static-typing.md](docs/static-typing.md).
 
+### Module tests
+
+These use [nf-test](https://www.nf-test.com/) 0.9.5, which needs Java 17 or later, to run one process at a time on made-up data:
+
+```bash
+nf-test test --profile docker   # in the production containers, like CI
+nf-test test                    # with your own R and Python packages
+nf-test test tests/modules/meta_analysis.nf.test
+```
+
+- `tests/modules` runs the real scripts and checks their results and the number of output files.
+- `tests/wiring` covers the processes that need large reference files. It runs their real commands with fake tools, so it checks the options, inputs, and output names, but **not the results**.
+
+On macOS, the `COLLECT_META_RESULTS` test needs GNU `sort` from Homebrew's `coreutils`, because the built-in `sort -V` uses a different order. The test files come from `tests/data/make_fixtures.py`, except for the ones in `tests/data/text` and `tests/wiring/data`, which you can edit by hand.
+
 ---
 
 ## Inputs

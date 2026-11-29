@@ -85,3 +85,43 @@ jobs:
           sh -c 'python -m pip install -q --root-user-action=ignore pytest==8.4.2 &&
           python -c "import gwaslab" &&
           python -m pytest -q -p no:cacheprovider tests/python'
+
+  module-tests:
+    name: Module tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      NFT_VERSION: '0.9.5'
+      NFT_SHA256: b7679eb90cdc9642bfa89e9634db02ce6e699de53ad35ef0e2f4847634fc1641
+      # The default is 10 GB, which is most of the runner's memory
+      NFT_JAVA_ARGS: -Xmx1G
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Nextflow
+        uses: nf-core/setup-nextflow@c66f1bfa2dc817ae23f4b34eaa26fa5f1453ca71  # v3.1.0
+        with:
+          version: '26.10.7'
+
+      - name: Set up nf-test
+        run: |
+          mkdir "$RUNNER_TEMP/nf-test"
+          cd "$RUNNER_TEMP/nf-test"
+          curl -fsSL -o nf-test.tar.gz \
+            "https://github.com/askimed/nf-test/releases/download/v${NFT_VERSION}/nf-test-${NFT_VERSION}.tar.gz"
+          echo "${NFT_SHA256}  nf-test.tar.gz" | sha256sum --check
+          tar -xzf nf-test.tar.gz
+          echo "$RUNNER_TEMP/nf-test" >> "$GITHUB_PATH"
+
+      # Pull the images first, so a slow download doesn't look like a slow test
+      - name: Pull images
+        run: |
+          for image in gwaslab meta-analysis magma; do
+            docker pull --quiet "ghcr.io/ampregnall/nf-meta-gwas/${image}:latest"
+          done
+
+      - name: Module tests
+        run: nf-test test --profile docker --verbose
