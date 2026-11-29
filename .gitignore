@@ -11,3 +11,8 @@
 # singularity images
 containers/*.sif
 /.quarto-home
+
+# nf-test
+/.nf-test/
+/.nf-test*.nf
+/.nf-test.log

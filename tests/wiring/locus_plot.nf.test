@@ -1,0 +1,94 @@
+// Wiring test: runs the real script block with fake tools, so it checks the
+// arguments, staging, and output patterns, but not the results.
+nextflow_process {
+
+    name "LOCUS_PLOT (wiring)"
+    script "modules/locus_plot.nf"
+    process "LOCUS_PLOT"
+    config "./nextflow.config"
+    tag "wiring"
+
+    test("several loci and populations: one PNG and one PDF per locus") {
+        when {
+            process {
+                """
+                input[0] = channel.of(tuple(
+                    record(phenotype: 'T1'),
+                    file("${projectDir}/tests/data/text/loci/T1.locus_summary.txt"),
+                    [
+                        file("${projectDir}/tests/wiring/data/T1-eur.txt.gz"),
+                        file("${projectDir}/tests/wiring/data/T1-afr.txt.gz")
+                    ]
+                ))
+                """
+            }
+        }
+        then {
+            assert process.success
+            assert process.out.png.size() == 1
+            assert process.out.pdf.size() == 1
+            assert Result.names(process.out.png[0][1]) == ['10-19500000-20600000-GENE.locus.png', '2-19500000-20510000-GENE.locus.png', '22-4500000-5500000-GENE.locus.png']
+            assert Result.names(process.out.pdf[0][1]) == ['10-19500000-20600000-GENE.locus.pdf', '2-19500000-20510000-GENE.locus.pdf', '22-4500000-5500000-GENE.locus.pdf']
+            assert Result.commands([process.out.png[0][1]].flatten()[0]) == [
+                [
+                    'locus_plot.py',
+                    '--locus_summary T1.locus_summary.txt',
+                    '--sumstats T1-eur.txt.gz T1-afr.txt.gz',
+                    '--phenotype T1',
+                    '--gtf /ref/genes.gtf.gz',
+                    '--population_vcf_map {"eur":"/ref/eur.vcf.gz","afr":"/ref/afr.vcf.gz","all":"/ref/eur.vcf.gz"}'
+                ].join(' ')
+            ]
+        }
+    }
+
+    test("one locus and one population") {
+        when {
+            process {
+                """
+                input[0] = channel.of(tuple(
+                    record(phenotype: 'T1'),
+                    file("${projectDir}/tests/wiring/data/one-locus.txt"),
+                    [file("${projectDir}/tests/wiring/data/T1-eur.txt.gz")]
+                ))
+                """
+            }
+        }
+        then {
+            assert process.success
+            assert process.out.png.size() == 1
+            assert process.out.pdf.size() == 1
+            assert Result.names(process.out.png[0][1]) == ['22-4500000-5500000-GENE.locus.png']
+            assert Result.names(process.out.pdf[0][1]) == ['22-4500000-5500000-GENE.locus.pdf']
+            assert Result.commands([process.out.png[0][1]].flatten()[0]) == [
+                [
+                    'locus_plot.py',
+                    '--locus_summary one-locus.txt',
+                    '--sumstats T1-eur.txt.gz',
+                    '--phenotype T1',
+                    '--gtf /ref/genes.gtf.gz',
+                    '--population_vcf_map {"eur":"/ref/eur.vcf.gz","afr":"/ref/afr.vcf.gz","all":"/ref/eur.vcf.gz"}'
+                ].join(' ')
+            ]
+        }
+    }
+
+    test("no plots: the outputs are optional") {
+        when {
+            process {
+                """
+                input[0] = channel.of(tuple(
+                    record(phenotype: 'T2'),
+                    file("${projectDir}/tests/data/text/loci/T2.locus_summary.txt"),
+                    [file("${projectDir}/tests/wiring/data/T1-eur.txt.gz")]
+                ))
+                """
+            }
+        }
+        then {
+            assert process.success
+            assert process.out.png.isEmpty()
+            assert process.out.pdf.isEmpty()
+        }
+    }
+}

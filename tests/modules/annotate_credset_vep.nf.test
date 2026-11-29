@@ -1,0 +1,32 @@
+nextflow_process {
+
+    name "ANNOTATE_CREDSET_VEP"
+    script "modules/annotate_credset_vep.nf"
+    process "ANNOTATE_CREDSET_VEP"
+
+    test("adds the VEP results, and keeps variants without any") {
+        when {
+            process {
+                """
+                input[0] = channel.of(tuple(
+                    record(phenotype: 'T1', population: 'eur'),
+                    file("${projectDir}/tests/data/text/credsets/T1-eur.credset.txt"),
+                    file("${projectDir}/tests/data/text/vep/T1-eur.vep_annotation.tab")
+                ))
+                """
+            }
+        }
+        then {
+            assert process.success
+            assert process.out.annotated_credset.size() == 1
+            assert process.out.annotated_credset[0][0] == [phenotype: 'T1', population: 'eur']
+            def out = Result.one(process.out.annotated_credset[0][1])
+            assert out.fileName.toString() == 'T1-eur.vep_annotated_credset.txt'
+            assert Result.rows(out).collect { [it.SNPID, it.VEP_Consequence, it.VEP_IMPACT] } == [
+                ['10:20000500:A:G', '', ''],
+                ['2:20010500:A:G', 'intron_variant', 'MODIFIER'],
+                ['2:20000500:A:G', 'missense_variant', 'MODERATE']
+            ]
+        }
+    }
+}

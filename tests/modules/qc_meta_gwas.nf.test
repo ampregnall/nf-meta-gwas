@@ -1,0 +1,51 @@
+nextflow_process {
+
+    name "QC_META_GWAS"
+    script "modules/qc_meta_gwas.nf"
+    process "QC_META_GWAS"
+
+    test("makes two plots (4 files) when variants are in several cohorts") {
+        when {
+            process {
+                """
+                input[0] = channel.of(tuple(
+                    record(phenotype: 'T1', population: 'eur'),
+                    file("${projectDir}/tests/data/meta/T1-eur.txt.gz")
+                ))
+                """
+            }
+        }
+        then {
+            assert process.success
+            assert process.out[0].size() == 1
+            assert process.out[0][0][0] == [phenotype: 'T1', population: 'eur']
+            assert Result.names(process.out[0][0][1]) == [
+                'T1-eur-meta.heterogeneity.pdf', 'T1-eur-meta.heterogeneity.png',
+                'T1-eur-meta.n-contributions.pdf', 'T1-eur-meta.n-contributions.png'
+            ]
+            assert process.out[0][0][1].every { Result.isPlot(it) }
+        }
+    }
+
+    test("makes one plot (2 files) when no variant is in several cohorts") {
+        when {
+            process {
+                """
+                input[0] = channel.of(tuple(
+                    record(phenotype: 'T3', population: 'eur'),
+                    file("${projectDir}/tests/data/meta/T3-eur.txt.gz")
+                ))
+                """
+            }
+        }
+        then {
+            assert process.success
+            assert process.out[0].size() == 1
+            assert process.out[0][0][0] == [phenotype: 'T3', population: 'eur']
+            assert Result.names(process.out[0][0][1]) == [
+                'T3-eur-meta.n-contributions.pdf', 'T3-eur-meta.n-contributions.png'
+            ]
+            assert process.out[0][0][1].every { Result.isPlot(it) }
+        }
+    }
+}

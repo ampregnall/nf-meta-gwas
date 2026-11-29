@@ -1,0 +1,61 @@
+nextflow_process {
+
+    name "QC_COHORT_SUMMARY"
+    script "modules/qc_cohort_summary.nf"
+    process "QC_COHORT_SUMMARY"
+
+    test("makes three plots (6 files) for several cohorts") {
+        when {
+            process {
+                """
+                input[0] = channel.of(tuple(
+                    record(phenotype: 'T1'),
+                    file("${projectDir}/tests/data/text/cohort/T1-C1-eur.filter_stats.txt"),
+                    file("${projectDir}/tests/data/text/cohort/T1-C1-eur.ldsc_h2.txt"),
+                    [
+                        file("${projectDir}/tests/data/text/cohort/T1-C1-eur.qc-summary.tsv"),
+                        file("${projectDir}/tests/data/text/cohort/T1-C2-eur.qc-summary.tsv")
+                    ]
+                ))
+                """
+            }
+        }
+        then {
+            assert process.success
+            assert process.out[0].size() == 1
+            assert process.out[0][0][0] == [phenotype: 'T1']
+            assert Result.names(process.out[0][0][1]) == [
+                'T1.effect-size-comparison.pdf', 'T1.effect-size-comparison.png',
+                'T1.filter-cascade.pdf', 'T1.filter-cascade.png',
+                'T1.ldsc-summary.pdf', 'T1.ldsc-summary.png'
+            ]
+            assert process.out[0][0][1].every { Result.isPlot(it) }
+        }
+    }
+
+    test("makes three plots (6 files) for one cohort") {
+        when {
+            process {
+                """
+                input[0] = channel.of(tuple(
+                    record(phenotype: 'T1'),
+                    file("${projectDir}/tests/data/text/cohort/T1-C1-eur.filter_stats.txt"),
+                    file("${projectDir}/tests/data/text/cohort/T1-C1-eur.ldsc_h2.txt"),
+                    [file("${projectDir}/tests/data/text/cohort/T1-C1-eur.qc-summary.tsv")]
+                ))
+                """
+            }
+        }
+        then {
+            assert process.success
+            assert process.out[0].size() == 1
+            assert process.out[0][0][0] == [phenotype: 'T1']
+            assert Result.names(process.out[0][0][1]) == [
+                'T1.effect-size-comparison.pdf', 'T1.effect-size-comparison.png',
+                'T1.filter-cascade.pdf', 'T1.filter-cascade.png',
+                'T1.ldsc-summary.pdf', 'T1.ldsc-summary.png'
+            ]
+            assert process.out[0][0][1].every { Result.isPlot(it) }
+        }
+    }
+}

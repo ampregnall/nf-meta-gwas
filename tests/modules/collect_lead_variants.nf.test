@@ -1,0 +1,55 @@
+nextflow_process {
+
+    name "COLLECT_LEAD_VARIANTS"
+    script "modules/collect_lead_variants.nf"
+    process "COLLECT_LEAD_VARIANTS"
+
+    test("combines all staged populations and flags population-specific loci") {
+        when {
+            process {
+                """
+                input[0] = channel.of(tuple(
+                    record(phenotype: 'T1'),
+                    [
+                        file("${projectDir}/tests/data/text/leads/T1-all.lead.variants.txt"),
+                        file("${projectDir}/tests/data/text/leads/T1-eur.lead.variants.txt"),
+                        file("${projectDir}/tests/data/text/leads/T1-afr.lead.variants.txt")
+                    ]
+                ))
+                """
+            }
+        }
+        then {
+            assert process.success
+            assert process.out.locus_summary.size() == 1
+            assert process.out.locus_summary[0][0] == [phenotype: 'T1']
+            def out = Result.one(process.out.locus_summary[0][1])
+            assert out.fileName.toString() == 'T1.locus_summary.txt'
+            assert Result.rows(out).collect { [it.CHR, it.POS, it.POPULATIONS, it.POPULATION_SPECIFIC] } == [
+                ['2', '20000500', 'all;eur', 'False'],
+                ['10', '20100500', 'afr;eur', 'False'],
+                ['22', '5000500', 'afr', 'True']
+            ]
+        }
+    }
+
+    test("writes only a header when its one input has no lead variants") {
+        when {
+            process {
+                """
+                input[0] = channel.of(tuple(
+                    record(phenotype: 'T2'),
+                    [file("${projectDir}/tests/data/text/leads/T2-eur.lead.variants.txt")]
+                ))
+                """
+            }
+        }
+        then {
+            assert process.success
+            def out = Result.one(process.out.locus_summary[0][1])
+            assert out.fileName.toString() == 'T2.locus_summary.txt'
+            assert Result.lines(out).size() == 1
+            assert Result.header(out) == Result.header("${projectDir}/tests/data/text/loci/T2.locus_summary.txt")
+        }
+    }
+}

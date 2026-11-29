@@ -1,0 +1,2 @@
+phenotype	cohort	population	h2	h2_se	Lambda_GC	Mean_Chi2	Intercept	Intercept_se
+T1	C1	eur	0.10	0.02	1.05	1.06	1.01	0.005

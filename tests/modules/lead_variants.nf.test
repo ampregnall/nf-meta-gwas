@@ -1,0 +1,60 @@
+// gwaslab saves a smaller copy of the GTF next to the original, and uses it the
+// next time. Each test has its own copy of the GTF, so it can't use an old one.
+nextflow_process {
+
+    name "EXTRACT_LEAD_VARIANTS"
+    script "modules/lead_variants.nf"
+    process "EXTRACT_LEAD_VARIANTS"
+
+    test("finds the planted loci and their genes") {
+        when {
+            params {
+                gtf = "${launchDir}/genes.gtf.gz"
+            }
+            process {
+                """
+                file("${projectDir}/tests/data/genes.gtf.gz").copyTo(params.gtf)
+                input[0] = channel.of(tuple(
+                    record(phenotype: 'T1', population: 'eur'),
+                    file("${projectDir}/tests/data/meta/T1-eur.txt.gz")
+                ))
+                """
+            }
+        }
+        then {
+            assert process.success
+            assert process.out.lead_variants.size() == 1
+            assert process.out.lead_variants[0][0] == [phenotype: 'T1', population: 'eur']
+            def out = Result.one(process.out.lead_variants[0][1])
+            assert out.fileName.toString() == 'T1-eur.lead.variants.txt'
+            assert Result.rows(out).collect { [it.SNPID, it.GENE] } == [
+                ['2:20000500:A:G', 'GENE2'], ['10:20000500:A:G', 'GENE10']
+            ]
+        }
+    }
+
+    test("writes only a header when there are no significant variants") {
+        when {
+            params {
+                gtf = "${launchDir}/genes.gtf.gz"
+            }
+            process {
+                """
+                file("${projectDir}/tests/data/genes.gtf.gz").copyTo(params.gtf)
+                input[0] = channel.of(tuple(
+                    record(phenotype: 'T2', population: 'eur'),
+                    file("${projectDir}/tests/data/meta/T2-eur.txt.gz")
+                ))
+                """
+            }
+        }
+        then {
+            assert process.success
+            def out = Result.one(process.out.lead_variants[0][1])
+            assert out.fileName.toString() == 'T2-eur.lead.variants.txt'
+            // main.nf counts the lines to skip fine-mapping
+            assert Result.lines(out).size() == 1
+            assert Result.header(out).containsAll(['CHR', 'POS', 'EA', 'NEA', 'BETA', 'SE', 'P', 'GENE'])
+        }
+    }
+}
