@@ -15,7 +15,7 @@ check_package <- function(pkg, load_fn = library) {
 }
 
 cat("=== Package load tests ===\n")
-pkgs <- c("tidyverse", "vroom", "dplyr", "glue", "logger", "argparse", "arrow", "box", "testthat", "hyprcoloc")
+pkgs <- c("tidyverse", "vroom", "dplyr", "glue", "logger", "argparse", "arrow", "testthat", "hyprcoloc")
 results <- vapply(pkgs, check_package, logical(1))
 pass <- all(results)
 
@@ -51,7 +51,7 @@ tryCatch({
   pass <<- FALSE
 })
 
-# Test box
+# Test box. library(box) is an error, so this is the only check for it.
 tryCatch({
   box::use(glue[glue])
   stopifnot(glue("hello {x}", x = "world") == "hello world")
