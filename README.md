@@ -136,6 +136,8 @@ To also check that every phenotype gets its reports and nothing is published, ru
 
 This checks how the processes connect, not the analysis results. The `test` profile runs locally and doesn't publish outputs. Always use it with `-stub`, and don't combine it with `voltron`.
 
+New modules use static types. See [docs/static-typing.md](docs/static-typing.md).
+
 ---
 
 ## Inputs
