@@ -12,15 +12,20 @@ calc_credset <- function(df,
                          cred_interval = 0.99) {
   df |>
     dplyr::group_by({{ locus_marker_col }}) |>
-    dplyr::mutate(bf = exp(0.5 * ({{ effect_col }}^2 / {{ se_col }}^2 - log({{ samplesize_col }})))) |>
-    dplyr::mutate(posterior_prob = bf / sum(bf)) |>
+    dplyr::mutate(log_bf = 0.5 * ({{ effect_col }}^2 / {{ se_col }}^2 - log({{ samplesize_col }}))) |>
+    # Subtract the locus maximum before exponentiating. exp(log_bf) overflows to
+    # Inf at |Z| of about 38, which would make the posterior probability NaN.
+    dplyr::mutate(posterior_prob = exp(log_bf - max(log_bf))) |>
+    dplyr::mutate(posterior_prob = posterior_prob / sum(posterior_prob)) |>
+    # For output only; this can be Inf for very strong signals
+    dplyr::mutate(bf = exp(log_bf)) |>
     dplyr::arrange(dplyr::desc(posterior_prob)) |>
     dplyr::mutate(cum_sum = cumsum(posterior_prob)) |>
     dplyr::group_by({{ locus_marker_col }}) |>
     # Keep the variant that takes the cumulative probability past the threshold;
     # without it, the set covers less than cred_interval.
     dplyr::filter(dplyr::lag(cum_sum, default = 0) < cred_interval) |>
-    dplyr::select(-cum_sum) |>
+    dplyr::select(-cum_sum, -log_bf) |>
     dplyr::ungroup()
 }
 
