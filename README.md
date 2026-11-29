@@ -15,7 +15,7 @@ Downstream modules cover the full post-GWAS functional interpretation workflow:
 - **Heritability estimation** — SNP heritability on meta-analysis summary statistics
 - **Tissue/cell type enrichment** — LDSC-CTS partitioned heritability
 
-The pipeline is written in [Nextflow](https://www.nextflow.io/) and uses [Apptainer](https://apptainer.org/) containers to ensure reproducibility. All compute-intensive steps are designed to run on an HPC cluster via the LSF scheduler.
+The pipeline is written in [Nextflow](https://www.nextflow.io/) and uses containers to ensure reproducibility, with [Apptainer](https://apptainer.org/) on HPC clusters. All compute-intensive steps are designed to run on an HPC cluster via the LSF scheduler.
 
 ### Citation
 
@@ -101,7 +101,7 @@ Raw summary statistics (per cohort × population)
 | Tool | Minimum version |
 |------|----------------|
 | [Nextflow](https://www.nextflow.io/docs/latest/install.html) | 26.10 |
-| [Apptainer](https://apptainer.org/docs/user/latest/quick_start.html) | 1.3 |
+| [Apptainer](https://apptainer.org/docs/user/latest/quick_start.html) | 1.3 (for `voltron` and `apptainer`) |
 
 Container images are pulled automatically from the GitHub Container Registry (`ghcr.io/ampregnall/nf-meta-gwas`) and cached locally. No manual installation of R or Python packages is required.
 
@@ -120,6 +120,8 @@ nextflow run main.nf \
   -profile voltron
 ```
 
+For other systems, see [Execution profiles](#execution-profiles).
+
 ### Test the workflow wiring
 
 Run every process as a stub, with no containers, reference data, or cluster jobs:
@@ -132,7 +134,7 @@ nextflow run main.nf -stub -profile test
 nextflow run main.nf -stub -profile test -params-file tests/stub/core.json
 ```
 
-To also check that every phenotype gets its reports and nothing is published, run `tests/stub/check.sh`. To check where every result is published, run `tests/stub/check_outputs.sh`, which publishes stub files to a temporary folder. To check the samplesheet rules, and that each row uses the right file, run `tests/stub/check_samplesheet.sh`. If you add, rename, or move an output on purpose, update `tests/stub/expected_outputs_*.txt`. CI runs lint, these checks, the parameter checks, and the tests below on every pull request.
+To also check that every phenotype gets its reports and nothing is published, run `tests/stub/check.sh`. To check where every result is published, run `tests/stub/check_outputs.sh`, which publishes stub files to a temporary folder. To check the samplesheet rules, and that each row uses the right file, run `tests/stub/check_samplesheet.sh`. If you add, rename, or move an output on purpose, update `tests/stub/expected_outputs_*.txt`. To check the run reports, run `tests/stub/check_reports.sh`. CI runs lint, these checks, the parameter checks, and the tests below on every pull request.
 
 The tests in `tests/R` and `tests/python` check the calculations, using made-up data with known answers. CI runs them in the production containers. To run them yourself, you need the same packages:
 
@@ -142,7 +144,7 @@ python -m pytest tests/python
 ```
 
 
-This checks how the processes connect, not the analysis results. The `test` profile runs locally and doesn't publish outputs. Always use it with `-stub`, and don't combine it with `voltron`.
+This checks how the processes connect, not the analysis results. The `test` profile runs locally and doesn't publish outputs or reports. Always use it with `-stub`, and don't combine it with `voltron`.
 
 New modules use static types. See [docs/static-typing.md](docs/static-typing.md).
 
@@ -337,7 +339,8 @@ results/
 │   └── {population}/                 flames-annotate/, flames-scores/
 ├── vep/{phenotype}/                  {id}.vep_annotation.tab, {id}.vep_annotated_credset.txt
 ├── colocalization/{phenotype}/       {phenotype}.hyprcoloc.tsv, {phenotype}.hyprcoloc.failures.tsv
-└── reports/{phenotype}/              {phenotype}.qc.html, {phenotype}.results.html
+├── reports/{phenotype}/              {phenotype}.qc.html, {phenotype}.results.html
+└── pipeline_info/                    trace, report, and timeline (only with -profile reports)
 ```
 
 ### Key output formats
@@ -368,11 +371,63 @@ results/
 
 ## Execution profiles
 
-| Profile | Executor | Notes |
-|---------|----------|-------|
-| `standard` | local | Default profile. Has no reference files; set them yourself |
-| `test` | local | Stub runs only (`-stub`). Uses placeholder files and publishes nothing |
-| `voltron` | LSF (`voltron_normal` queue) | HPC execution with Apptainer. Settings and reference files are in `conf/voltron.config` |
+| Profile | What it does |
+|---------|--------------|
+| `standard` | Default. Runs on this computer **without containers**. Add `docker`, `apptainer`, or `apple` for real runs |
+| `docker` | Uses Docker |
+| `apptainer` | Uses Apptainer. Set `NXF_APPTAINER_CACHEDIR` to choose where images are saved |
+| `apple` | Uses [Apple container](https://github.com/apple/container) on Apple silicon. Untested |
+| `voltron` | Runs on Voltron (LSF, `voltron_normal` queue) with Apptainer. Settings and reference files are in `conf/voltron.config` |
+| `slurm` | Example for a SLURM cluster, in `conf/slurm.config`. Add your partition, account, and memory with `-c` |
+| `reports` | Saves run reports. Check the images first (see [Run reports](#run-reports)) |
+| `test` | Stub runs only (`-stub`). Uses placeholder files, and publishes no results or reports |
+
+Except for `voltron` and `test`, profiles don't set reference files, so set them yourself.
+
+Use one of these combinations. Except where noted, the order doesn't matter:
+
+| Use | For |
+|-----|-----|
+| `voltron` or `voltron,apptainer` | Voltron. Both have the same settings |
+| `docker`, `apptainer`, or `apple` | A single computer |
+| `slurm,apptainer` | A SLURM cluster |
+| `test` | Checking the workflow, with `-stub` |
+| `test,docker` | Running the stubs in containers, with `-stub`. This downloads the images |
+| Any of these except `test` or `test,docker`, plus `reports` | Also saving run reports |
+| `test,reports` | Testing the reports, with `-stub`. Put `test` first, because `test` turns reports off |
+
+Nextflow applies profiles in the order you list them. Don't combine `voltron` with `slurm`, `test`, or another container profile. If you combine `slurm` and `voltron`, the run stops or uses the wrong scheduler. Only one container profile can be on at a time.
+
+**Images:** On a cluster, the image folder must be on a shared filesystem. If `NXF_APPTAINER_CACHEDIR` isn't set, the `apptainer` profile saves images in the work folder, so deleting `work/` deletes them too. `voltron` always uses `containers/` in the pipeline folder and ignores `NXF_APPTAINER_CACHEDIR`. With Apptainer, the image path is part of Nextflow's cache key, so moving the image folder makes every container task run again, even with `-resume`.
+
+**SLURM:** The pipeline's built-in memory requests are for LSF, so `slurm` removes them. Only `LDSC_CORRECTION` and `HERITABILITY` request memory on SLURM; set `process.memory` in your own config for the rest.
+
+### Run reports
+
+Add `reports` to save a trace file, an execution report, and a timeline for each run:
+
+```bash
+nextflow run main.nf --input assets/samplesheet.csv -profile voltron,reports
+```
+
+They're saved in `pipeline_info/` in the output folder (`results/`, or the folder you set with `-output-dir`). Filenames include a timestamp, so later runs, including `-resume`, don't replace them. With `-resume`, cached tasks are listed with the values from the run that created them.
+
+**Check the images first.** To measure memory, Nextflow needs `ps` in every image, and tasks fail in images without it. The base images for `magma`, `pops`, and `flames` don't include `ps`, so MAGMA, PoPS, and FLAMES tasks will fail until those images are rebuilt with the `procps` package. To check the images on Voltron, run this in the pipeline folder:
+
+```bash
+module load apptainer
+for img in containers/*.img; do
+  apptainer exec "$img" sh -c 'command -v ps' > /dev/null || echo "No ps: $img"
+done
+```
+
+**Limits of the memory numbers:**
+
+- On Voltron, most tasks request memory with `clusterOptions`, which Nextflow can't read. The trace's `memory` column is only filled in for `LDSC_CORRECTION` and `HERITABILITY`.
+- `peak_rss` can miss short spikes. Nextflow checks each running process's peak memory about every second at first, then every 5 seconds, and every 30 seconds after about 10 minutes. A spike is caught if its process is still running at the next check. It's missed if the process, such as a short-lived worker, ends first.
+- `peak_rss` can also be too high. It adds up the peak of each process, so memory shared by a process and its workers is counted more than once.
+- Tasks killed for using too much memory usually have no `peak_rss`.
+- To compare with LSF's numbers, run `bacct -l <native_id>` with the job ID from the trace. LSF also samples memory, so it can miss short spikes too.
 
 ---
 

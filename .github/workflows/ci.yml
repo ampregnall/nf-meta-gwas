@@ -35,7 +35,7 @@ jobs:
           version: '26.10.7'
 
       - name: Lint
-        run: nextflow lint main.nf modules nextflow.config conf/voltron.config
+        run: nextflow lint main.nf modules nextflow.config conf/voltron.config conf/slurm.config conf/reports.config
 
       - name: Parameter checks
         run: tests/stub/check_params.sh
@@ -51,6 +51,9 @@ jobs:
 
       - name: Published files
         run: tests/stub/check_outputs.sh
+
+      - name: Run reports
+        run: tests/stub/check_reports.sh
 
   containers:
     name: Container (${{ matrix.image }})
