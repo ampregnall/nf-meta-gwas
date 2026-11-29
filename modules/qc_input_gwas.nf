@@ -28,4 +28,10 @@ process QC_INPUT_GWAS {
         --cohort     ${meta.cohort} \
         --population ${meta.population}
     """
+
+    stub:
+    def prefix = "${meta.phenotype}-${meta.cohort}-${meta.population}"
+    """
+    touch ${prefix}.stub.png ${prefix}.stub.pdf ${prefix}.qc-summary.tsv
+    """
 }

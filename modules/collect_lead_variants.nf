@@ -17,4 +17,11 @@ process COLLECT_LEAD_VARIANTS {
       --phenotype ${meta.phenotype} \
       --output ${prefix}
     """
+
+    stub:
+    def prefix = "${meta.phenotype}"
+    """
+    printf 'LOCUS\\tCHR\\tLOCUS_START\\tLOCUS_END\\tPOS\\tEA\\tNEA\\tBETA\\tSE\\tP\\tGENE\\tPOPULATIONS\\tPOPULATION_SPECIFIC\\n' > ${prefix}.locus_summary.txt
+    printf '0\\t1\\t500000\\t1500000\\t1000000\\tG\\tA\\t0.1\\t0.01\\t1e-20\\tGENE1\\tall;eur\\tFalse\\n' >> ${prefix}.locus_summary.txt
+    """
 }

@@ -29,4 +29,10 @@ process POPS {
         --control_features     ${params.pops_control_features} \
         --out_prefix           ${out_prefix}
     """
+
+    stub:
+    def prefix = "${meta.phenotype}-${meta.population}-pops"
+    """
+    touch ${prefix}.preds
+    """
 }

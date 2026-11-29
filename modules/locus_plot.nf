@@ -23,4 +23,9 @@ process LOCUS_PLOT {
         --phenotype ${meta.phenotype} \
         --population_vcf_map '${vcf_map_json}'
     """
+
+    stub:
+    """
+    touch 1-500000-1500000-GENE1.locus.png 1-500000-1500000-GENE1.locus.pdf
+    """
 }

@@ -15,4 +15,10 @@ process COLLECT_META_RESULTS {
     awk 'NR==1 || FNR>1' \${sorted_files} > ${prefix}.txt
     gzip ${prefix}.txt
     """
+
+    stub:
+    def prefix = "${meta.phenotype}-${meta.population}"
+    """
+    echo "" | gzip > ${prefix}.txt.gz
+    """
 }

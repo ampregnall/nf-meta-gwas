@@ -22,4 +22,10 @@ process ANNOTATE_LOCI {
         ${flamesArg} \
         --output ${prefix}.locus_annotated.txt
     """
+
+    stub:
+    def prefix = "${meta.phenotype}"
+    """
+    touch ${prefix}.locus_annotated.txt
+    """
 }

@@ -13,4 +13,10 @@ process COLLECT_LDSC_RESULTS {
     """
     awk 'NR==1 || FNR>1' ${ldsc_files} > ${prefix}.ldsc_h2.txt
     """
+
+    stub:
+    def prefix = "${meta.phenotype}"
+    """
+    touch ${prefix}.ldsc_h2.txt
+    """
 }

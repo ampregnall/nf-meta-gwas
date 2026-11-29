@@ -22,4 +22,10 @@ process PREPARE_MAGMA_INPUT {
         --input  ${sumstats} \
         --output ${prefix}.magma-input.txt
     """
+
+    stub:
+    def prefix = "${meta.phenotype}-${meta.population}"
+    """
+    touch ${prefix}.magma-input.txt
+    """
 }

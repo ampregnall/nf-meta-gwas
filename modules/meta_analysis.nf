@@ -19,4 +19,10 @@ process META_ANALYZE {
       --type ${meta.type} \
       --chr ${chrom}
     """
+
+    stub:
+    def prefix = "${meta.phenotype}-${meta.population}"
+    """
+    touch ${prefix}.chr${chrom}.txt
+    """
 }

@@ -24,4 +24,10 @@ process MAGMA_TISSUE {
         --gene-covar   ${params.magma_gtex_covar} \
         --out          ${prefix}
     """
+
+    stub:
+    def prefix = "${meta.phenotype}-${meta.population}-gtex"
+    """
+    touch ${prefix}.gsa.out
+    """
 }

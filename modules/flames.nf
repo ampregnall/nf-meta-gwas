@@ -43,4 +43,10 @@ process FLAMES {
         -id ${index_file} \
         -o  flames-scores
     """
+
+    stub:
+    """
+    mkdir -p flames-annotate flames-scores
+    touch flames-annotate/stub.txt flames-scores/stub.txt
+    """
 }

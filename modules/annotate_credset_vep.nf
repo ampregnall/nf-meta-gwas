@@ -22,4 +22,10 @@ process ANNOTATE_CREDSET_VEP {
         --vep_output ${vep_annotation} \\
         --output     ${prefix}.vep_annotated_credset.txt
     """
+
+    stub:
+    def prefix = "${meta.phenotype}-${meta.population}"
+    """
+    touch ${prefix}.vep_annotated_credset.txt
+    """
 }

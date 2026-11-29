@@ -27,4 +27,10 @@ process HERITABILITY {
       --cohort meta \
       --population ${meta.population}
     """
+
+    stub:
+    def prefix = "${meta.phenotype}-${meta.population}"
+    """
+    touch ${prefix}.ldsc_h2.txt
+    """
 }

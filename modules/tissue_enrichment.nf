@@ -26,4 +26,10 @@ process TISSUE_ENRICHMENT {
       --ldcts ${params.ldcts} \
       --weights ${params.ldcts_weights}
     """
+
+    stub:
+    def prefix = "${meta.phenotype}-${meta.population}"
+    """
+    touch ${prefix}.enrichment.txt
+    """
 }

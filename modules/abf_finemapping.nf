@@ -25,4 +25,10 @@ process ABF_FINEMAPPING {
       --phenotype ${meta.phenotype} \
       --population ${meta.population}
     """
+
+    stub:
+    def prefix = "${meta.phenotype}-${meta.population}"
+    """
+    touch ${prefix}.credset.txt
+    """
 }

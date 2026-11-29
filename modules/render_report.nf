@@ -38,4 +38,10 @@ process RENDER_REPORT {
         --templates_dir   ${projectDir}/assets/reports \\
         --output_prefix   ${prefix}
     """
+
+    stub:
+    def prefix = "${meta.phenotype}"
+    """
+    touch ${prefix}.qc.html ${prefix}.results.html
+    """
 }

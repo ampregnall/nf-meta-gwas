@@ -23,4 +23,10 @@ process QC_COHORT_SUMMARY {
         --qc_summaries ${qc_summaries} \
         --output       ${prefix}
     """
+
+    stub:
+    def prefix = "${meta.phenotype}"
+    """
+    touch ${prefix}.stub.png ${prefix}.stub.pdf
+    """
 }

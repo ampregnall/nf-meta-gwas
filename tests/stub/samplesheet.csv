@@ -1,0 +1,4 @@
+phenotype,trait_type,population,cohort,col_overrides
+T1,binary,eur,C1,
+T1,binary,eur,C2,
+T1,binary,afr,C1,

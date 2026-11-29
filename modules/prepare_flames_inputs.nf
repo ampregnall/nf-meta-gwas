@@ -26,4 +26,11 @@ process PREPARE_FLAMES_INPUTS {
         --credset ${credset} \
         --output  ${prefix}
     """
+
+    stub:
+    def prefix = "${meta.phenotype}-${meta.population}"
+    """
+    mkdir credsets
+    touch credsets/1.txt ${prefix}.genomic-locus.txt ${prefix}.index.txt
+    """
 }

@@ -28,4 +28,11 @@ process LDSC_CORRECTION {
       --population ${meta.population} \
       --gtf ${params.gtf}
     """
+
+    stub:
+    def prefix = "${meta.phenotype}-${meta.cohort}-${meta.population}"
+    """
+    touch ${prefix}.sumstats.parquet ${prefix}.ldsc_h2.txt
+    echo "" | gzip > ${prefix}.sumstats.processed.txt.gz
+    """
 }
