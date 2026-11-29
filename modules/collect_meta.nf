@@ -16,8 +16,11 @@ process COLLECT_META_RESULTS {
 
     script:
     def prefix = "${meta.phenotype}-${meta.population}"
+    // "${f}" escapes special characters in the name, but join() alone doesn't.
+    // ls would then skip the file, and the pipe would hide the error.
+    def files = meta_files.collect { f -> "${f}" }.join(' ')
     """
-    sorted_files=\$(ls ${meta_files.join(' ')} | sort -V)
+    sorted_files=\$(ls ${files} | sort -V)
     awk 'NR==1 || FNR>1' \${sorted_files} > ${prefix}.txt
     gzip ${prefix}.txt
     """
