@@ -1,0 +1,53 @@
+nextflow_process {
+
+    name "QC_CREDSET_SIZES"
+    script "modules/qc_meta_gwas.nf"
+    process "QC_CREDSET_SIZES"
+
+    test("makes one plot (2 files) for several populations") {
+        when {
+            process {
+                """
+                input[0] = channel.of(tuple(
+                    record(phenotype: 'T1'),
+                    [
+                        file("${projectDir}/tests/data/text/credsets/T1-eur.credset.txt"),
+                        file("${projectDir}/tests/data/text/credsets/T1-afr.credset.txt")
+                    ]
+                ))
+                """
+            }
+        }
+        then {
+            assert process.success
+            assert process.out[0].size() == 1
+            assert process.out[0][0][0] == [phenotype: 'T1']
+            assert Result.names(process.out[0][0][1]) == [
+                'T1.credset-sizes.pdf', 'T1.credset-sizes.png'
+            ]
+            assert process.out[0][0][1].every { Result.isPlot(it) }
+        }
+    }
+
+    test("makes one plot (2 files) for one population") {
+        when {
+            process {
+                """
+                input[0] = channel.of(tuple(
+                    record(phenotype: 'T1'),
+                    [file("${projectDir}/tests/data/text/credsets/T1-eur.credset.txt")]
+                ))
+                """
+            }
+        }
+        then {
+            assert process.success
+            assert process.out[0].size() == 1
+            assert process.out[0][0][0] == [phenotype: 'T1']
+            assert Result.names(process.out[0][0][1]) == [
+                'T1.credset-sizes.pdf', 'T1.credset-sizes.png'
+            ]
+            assert process.out[0][0][1].every { Result.isPlot(it) }
+        }
+    }
+}

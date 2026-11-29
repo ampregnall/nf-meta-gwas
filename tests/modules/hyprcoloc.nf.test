@@ -1,0 +1,63 @@
+// Needs the hyprcoloc R package. Without it, the script lists every gene as a
+// failure, and the first test fails.
+nextflow_process {
+
+    name "HYPRCOLOC"
+    script "modules/hyprcoloc.nf"
+    process "HYPRCOLOC"
+
+    test("finds the gene with the same signal, and names the files after the study") {
+        when {
+            process {
+                """
+                input[0] = channel.of(tuple(
+                    record(phenotype: 'T1', population: 'all'),
+                    file("${projectDir}/tests/data/meta/T1-eur.txt.gz"),
+                    file("${projectDir}/tests/data/text/abf/T1-eur.lead.variants.txt"),
+                    file("${projectDir}/tests/data/study1.parquet")
+                ))
+                """
+            }
+        }
+        then {
+            assert process.success
+            assert process.out.results.size() == 1
+            assert process.out.failures.size() == 1
+            assert process.out.results[0][0] == [phenotype: 'T1', population: 'all']
+            def results = Result.one(process.out.results[0][1])
+            def failures = Result.one(process.out.failures[0][1])
+            assert results.fileName.toString() == 'T1-all-study1.hyprcoloc.tsv'
+            assert failures.fileName.toString() == 'T1-all-study1.hyprcoloc.failures.tsv'
+            assert Result.rows(failures).isEmpty()
+
+            def rows = Result.rows(results)
+            assert rows.every { it.phenotype == 'T1' && it.eqtl_study == 'study1' && it.locus == '2:20000500' }
+            def shared = rows.find { it.eqtl_gene == 'GENE_SHARED' }
+            assert shared.candidate_snp == 'rs220000500'
+            assert shared.traits.tokenize(', ') as Set == ['T1', 'GENE_SHARED'] as Set
+            assert shared.posterior_prob.toDouble() > 0.5
+            def other = rows.find { it.eqtl_gene == 'GENE_OTHER' }
+            assert other == null || other.traits == 'None'
+        }
+    }
+
+    test("writes only headers when there are no lead variants") {
+        when {
+            process {
+                """
+                input[0] = channel.of(tuple(
+                    record(phenotype: 'T2', population: 'all'),
+                    file("${projectDir}/tests/data/meta/T2-eur.txt.gz"),
+                    file("${projectDir}/tests/data/text/leads/T2-eur.lead.variants.txt"),
+                    file("${projectDir}/tests/data/study1.parquet")
+                ))
+                """
+            }
+        }
+        then {
+            assert process.success
+            assert Result.lines(Result.one(process.out.results[0][1])).size() == 1
+            assert Result.lines(Result.one(process.out.failures[0][1])).size() == 1
+        }
+    }
+}

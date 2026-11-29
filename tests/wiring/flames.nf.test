@@ -1,0 +1,59 @@
+// Wiring test: runs the real script block with fake tools, so it checks the
+// arguments, staging, and output patterns, but not the results.
+nextflow_process {
+
+    name "FLAMES (wiring)"
+    script "modules/flames.nf"
+    process "FLAMES"
+    config "./nextflow.config"
+    tag "wiring"
+
+    test("each output is one folder, and the index file matches the staged credible sets") {
+        when {
+            process {
+                """
+                input[0] = channel.of(tuple(
+                    record(phenotype: 'T1', population: 'eur'),
+                    file("${projectDir}/tests/wiring/data/credsets"),
+                    file("${projectDir}/tests/wiring/data/T1-eur.genomic-locus.txt"),
+                    file("${projectDir}/tests/wiring/data/T1-eur.index.txt"),
+                    file("${projectDir}/tests/wiring/data/T1-eur-pops.preds"),
+                    file("${projectDir}/tests/wiring/data/T1-eur.genes.out"),
+                    file("${projectDir}/tests/wiring/data/T1-eur-gtex.gsa.out")
+                ))
+                """
+            }
+        }
+        then {
+            assert process.success
+            assert process.out.annotated.size() == 1
+            assert process.out.annotated[0][0] == [phenotype: 'T1', population: 'eur']
+            assert Result.one(process.out.annotated[0][1]).fileName.toString() == 'flames-annotate'
+            assert process.out.scores.size() == 1
+            assert process.out.scores[0][0] == [phenotype: 'T1', population: 'eur']
+            assert Result.one(process.out.scores[0][1]).fileName.toString() == 'flames-scores'
+            assert Result.names(Result.one(process.out.annotated[0][1]).toFile().listFiles() as List).size() == 2
+            assert Result.names(Result.one(process.out.scores[0][1]).toFile().listFiles() as List).contains('FLAMES_scores.pred')
+            assert Result.commands(process.out.scores[0][1]) == [
+                [
+                    'FLAMES.py annotate',
+                    '-o flames-annotate',
+                    '-a /ref/flames',
+                    '-p T1-eur-pops.preds',
+                    '-m T1-eur.genes.out',
+                    '-mt T1-eur-gtex.gsa.out',
+                    '--ch /ref/hg38ToHg19.chain.gz',
+                    '--GenomicRiskLoci T1-eur.genomic-locus.txt',
+                    '-id T1-eur.index.txt',
+                    '--build GRCh38',
+                    '--credset_95 False'
+                ].join(' '),
+                [
+                    'FLAMES.py FLAMES',
+                    '-id T1-eur.index.txt',
+                    '-o flames-scores'
+                ].join(' ')
+            ]
+        }
+    }
+}

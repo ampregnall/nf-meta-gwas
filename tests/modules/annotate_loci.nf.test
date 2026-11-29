@@ -1,0 +1,123 @@
+// Inputs have the same shape as in main.nf: credible sets and FLAMES folders
+// are lists, which are empty when there are none. Every FLAMES folder is named
+// flames-scores, so they must be staged in separate folders.
+nextflow_process {
+
+    name "ANNOTATE_LOCI"
+    script "modules/annotate_loci.nf"
+    process "ANNOTATE_LOCI"
+
+    test("two FLAMES populations") {
+        when {
+            process {
+                """
+                input[0] = channel.of(tuple(
+                    record(phenotype: 'T1'),
+                    file("${projectDir}/tests/data/text/loci/T1.locus_summary.txt"),
+                    [
+                        file("${projectDir}/tests/data/text/credsets/T1-eur.credset.txt"),
+                        file("${projectDir}/tests/data/text/credsets/T1-afr.credset.txt")
+                    ],
+                    ['all', 'eur'],
+                    [
+                        file("${projectDir}/tests/data/text/flames/all/flames-scores"),
+                        file("${projectDir}/tests/data/text/flames/eur/flames-scores")
+                    ]
+                ))
+                """
+            }
+        }
+        then {
+            assert process.success
+            assert process.out.locus_annotated.size() == 1
+            assert process.out.locus_annotated[0][0] == [phenotype: 'T1']
+            def out = Result.one(process.out.locus_annotated[0][1])
+            assert out.fileName.toString() == 'T1.locus_annotated.txt'
+            // Each score has to stay with its own population
+            assert Result.rows(out).collect {
+                [it.NEAREST_GENE, it.PRIORITIZED_GENE, it.PRIORITIZATION_METHOD, it.FLAMES_SCORE, it.FLAMES_POPULATION]
+            } == [
+                ['GENE2', 'FLAMES_ALL', 'FLAMES', '0.3', 'all'],
+                ['GENE10', 'FLAMES_EUR', 'FLAMES', '0.6', 'eur'],
+                ['GENE22', 'GENE22', 'NEAREST_GENE', '', '']
+            ]
+        }
+    }
+
+    test("one FLAMES population and one credible set file") {
+        when {
+            process {
+                """
+                input[0] = channel.of(tuple(
+                    record(phenotype: 'T1'),
+                    file("${projectDir}/tests/data/text/loci/T1.locus_summary.txt"),
+                    [file("${projectDir}/tests/data/text/credsets/T1-eur.credset.txt")],
+                    ['eur'],
+                    [file("${projectDir}/tests/data/text/flames/eur/flames-scores")]
+                ))
+                """
+            }
+        }
+        then {
+            assert process.success
+            def out = Result.one(process.out.locus_annotated[0][1])
+            // Chromosome 22 has no credible set here, so it uses the lead variant's gene
+            assert Result.rows(out).collect { [it.NEAREST_GENE, it.PRIORITIZED_GENE, it.FLAMES_POPULATION] } == [
+                ['GENE2', 'NOT_USED', 'eur'],
+                ['GENE10', 'FLAMES_EUR', 'eur'],
+                ['LEAD22', 'LEAD22', '']
+            ]
+        }
+    }
+
+    test("no FLAMES populations") {
+        when {
+            process {
+                """
+                input[0] = channel.of(tuple(
+                    record(phenotype: 'T1'),
+                    file("${projectDir}/tests/data/text/loci/T1.locus_summary.txt"),
+                    [
+                        file("${projectDir}/tests/data/text/credsets/T1-eur.credset.txt"),
+                        file("${projectDir}/tests/data/text/credsets/T1-afr.credset.txt")
+                    ],
+                    [],
+                    []
+                ))
+                """
+            }
+        }
+        then {
+            assert process.success
+            def out = Result.one(process.out.locus_annotated[0][1])
+            assert Result.rows(out).collect { [it.PRIORITIZED_GENE, it.PRIORITIZATION_METHOD] } == [
+                ['GENE2', 'NEAREST_GENE'], ['GENE10', 'NEAREST_GENE'], ['GENE22', 'NEAREST_GENE']
+            ]
+        }
+    }
+
+    test("no loci, credible sets, or FLAMES populations") {
+        when {
+            process {
+                """
+                input[0] = channel.of(tuple(
+                    record(phenotype: 'T2'),
+                    file("${projectDir}/tests/data/text/loci/T2.locus_summary.txt"),
+                    [],
+                    [],
+                    []
+                ))
+                """
+            }
+        }
+        then {
+            assert process.success
+            def out = Result.one(process.out.locus_annotated[0][1])
+            assert out.fileName.toString() == 'T2.locus_annotated.txt'
+            assert Result.lines(out).size() == 1
+            assert Result.header(out).containsAll(
+                ['NEAREST_GENE', 'PRIORITIZED_GENE', 'PRIORITIZATION_METHOD', 'FLAMES_SCORE', 'FLAMES_POPULATION']
+            )
+        }
+    }
+}

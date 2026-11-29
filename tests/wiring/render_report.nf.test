@@ -1,0 +1,108 @@
+// Wiring test: runs the real script block with fake tools, so it checks the
+// arguments, staging, and output patterns, but not the results.
+nextflow_process {
+
+    name "RENDER_REPORT (wiring)"
+    script "modules/render_report.nf"
+    process "RENDER_REPORT"
+    config "./nextflow.config"
+    tag "wiring"
+
+    test("several credible sets and report files, with every optional analysis") {
+        when {
+            process {
+                """
+                input[0] = channel.of(tuple(
+                    record(phenotype: 'T1'),
+                    file("${projectDir}/tests/wiring/data/T1.locus_annotated.txt"),
+                    [
+                        file("${projectDir}/tests/wiring/data/T1-eur.credset.txt"),
+                        file("${projectDir}/tests/wiring/data/T1-afr.credset.txt")
+                    ],
+                    file("${projectDir}/tests/wiring/data/T1.filter_stats.txt"),
+                    file("${projectDir}/tests/wiring/data/T1.ldsc_h2.txt"),
+                    true,
+                    true,
+                    true,
+                    [
+                        file("${projectDir}/tests/wiring/data/T1.plot.png"),
+                        file("${projectDir}/tests/wiring/data/T1.hyprcoloc.tsv")
+                    ]
+                ))
+                input[1] = file("${projectDir}/assets/reports")
+                """
+            }
+        }
+        then {
+            assert process.success
+            assert process.out.qc_report.size() == 1
+            assert process.out.qc_report[0][0] == [phenotype: 'T1']
+            assert Result.one(process.out.qc_report[0][1]).fileName.toString() == 'T1.qc.html'
+            assert process.out.results_report.size() == 1
+            assert process.out.results_report[0][0] == [phenotype: 'T1']
+            assert Result.one(process.out.results_report[0][1]).fileName.toString() == 'T1.results.html'
+            def staged = Result.one(process.out.qc_report[0][1]).resolveSibling('staged-report-files.txt')
+            assert Result.lines(staged).sort() == ['T1.hyprcoloc.tsv', 'T1.plot.png']
+            assert Result.commands(process.out.qc_report[0][1]) == [
+                [
+                    'render_reports.py',
+                    '--phenotype T1',
+                    '--files_dir report_files',
+                    '--locus_annotated T1.locus_annotated.txt',
+                    '--credsets T1-eur.credset.txt T1-afr.credset.txt',
+                    '--filter_stats T1.filter_stats.txt',
+                    '--ldsc_h2 T1.ldsc_h2.txt',
+                    '--has_vep',
+                    '--has_hyprcoloc',
+                    '--has_flames',
+                    '--templates_dir templates',
+                    '--output_prefix T1'
+                ].join(' ')
+            ]
+        }
+    }
+
+    test("no credible sets, one report file, and no optional analyses") {
+        when {
+            process {
+                """
+                input[0] = channel.of(tuple(
+                    record(phenotype: 'T1'),
+                    file("${projectDir}/tests/wiring/data/T1.locus_annotated.txt"),
+                    [],
+                    file("${projectDir}/tests/wiring/data/T1.filter_stats.txt"),
+                    file("${projectDir}/tests/wiring/data/T1.ldsc_h2.txt"),
+                    false,
+                    false,
+                    false,
+                    [file("${projectDir}/tests/wiring/data/T1.plot.png")]
+                ))
+                input[1] = file("${projectDir}/assets/reports")
+                """
+            }
+        }
+        then {
+            assert process.success
+            assert process.out.qc_report.size() == 1
+            assert process.out.qc_report[0][0] == [phenotype: 'T1']
+            assert Result.one(process.out.qc_report[0][1]).fileName.toString() == 'T1.qc.html'
+            assert process.out.results_report.size() == 1
+            assert process.out.results_report[0][0] == [phenotype: 'T1']
+            assert Result.one(process.out.results_report[0][1]).fileName.toString() == 'T1.results.html'
+            def staged = Result.one(process.out.qc_report[0][1]).resolveSibling('staged-report-files.txt')
+            assert Result.lines(staged).sort() == ['T1.plot.png']
+            assert Result.commands(process.out.qc_report[0][1]) == [
+                [
+                    'render_reports.py',
+                    '--phenotype T1',
+                    '--files_dir report_files',
+                    '--locus_annotated T1.locus_annotated.txt',
+                    '--filter_stats T1.filter_stats.txt',
+                    '--ldsc_h2 T1.ldsc_h2.txt',
+                    '--templates_dir templates',
+                    '--output_prefix T1'
+                ].join(' ')
+            ]
+        }
+    }
+}
