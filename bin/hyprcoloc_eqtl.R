@@ -3,13 +3,13 @@
 box::use(
   vroom[vroom, vroom_write],
   dplyr[filter, select, mutate, distinct, pull, group_by, ungroup,
-        bind_rows, between, n, everything],
+        bind_rows, between, n, everything, collect],
   tidyr[pivot_wider, drop_na],
   tibble[column_to_rownames],
   purrr[list_rbind],
   glue[glue],
   argparse[ArgumentParser],
-  arrow[open_dataset, collect],
+  arrow[open_dataset],
   logger[log_info, log_warn]
 )
 

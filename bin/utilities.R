@@ -49,7 +49,10 @@ locus_extract <- function(sumstats_df,
     dplyr::inner_join(locus_df, by = "chromosome", relationship = "many-to-many") |>
     dplyr::filter(dplyr::between(position, lead_pos - locus_size / 2, lead_pos + locus_size / 2)) |>
     dplyr::collect() |>
-    dplyr::mutate(locus_marker = glue::glue("{chromosome}:{lead_pos}")) |>
+    # Without format(), R writes some positions like 2e+07, which breaks locus IDs
+    dplyr::mutate(locus_marker = glue::glue(
+      "{chromosome}:{format(lead_pos, scientific = FALSE, trim = TRUE)}"
+    )) |>
     dplyr::select(locus_marker, chromosome, lead_pos, gene, dplyr::everything())
 
   return(sumstats_df)

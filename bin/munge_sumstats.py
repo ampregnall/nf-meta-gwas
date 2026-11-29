@@ -9,6 +9,9 @@ ALLOWED_OVERRIDE_KEYS = REQUIRED_OVERRIDE_KEYS | {
     "snpid", "rsid", "p", "n", "n_case", "n_con", "or", "z", "info", "i2", "phet"
 }
 
+# Keys whose gwaslab name is different
+GWASLAB_NAMES = {"n_case": "ncase", "n_con": "ncontrol", "or": "OR"}
+
 
 def parse_col_overrides(override_str):
     if not override_str or not override_str.strip():
@@ -29,7 +32,17 @@ def parse_col_overrides(override_str):
         raise ValueError(
             f"col_overrides is missing required keys: {sorted(missing)}"
         )
-    return overrides
+    return {GWASLAB_NAMES.get(key, key): value for key, value in overrides.items()}
+
+
+def check_sample_size(columns, trait_type):
+    """Stop before harmonization if the column for the MAC filter wasn't loaded."""
+    column, key = ("N_CASE", "n_case") if trait_type == "binary" else ("N", "n")
+    if column not in columns:
+        raise ValueError(
+            f"A {trait_type} trait needs a {column} column. "
+            f"If you use col_overrides, include {key}=<column name>"
+        )
 
 
 def main():
@@ -82,6 +95,7 @@ def main():
         sumstats = gl.Sumstats(args.input, **col_overrides)
     else:
         sumstats = gl.Sumstats(args.input, fmt="gwaslab")
+    check_sample_size(sumstats.data.columns, args.type)
     sumstats.infer_build(verbose=True)
 
     # Liftover if statistics are on hg19
