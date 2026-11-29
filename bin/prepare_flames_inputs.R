@@ -26,9 +26,12 @@ args <- parser$parse_args()
 
 credset <- vroom(args$credset, show_col_types = FALSE, col_types = list(LOCUS = col_character()))
 
-# FLAMES requires CHR:POS:EA:NEA — the reverse of our pipeline convention
+# FLAMES requires CHR:POS:EA:NEA — the reverse of our pipeline convention.
+# Without format(), R writes some positions like 2e+07.
 credset <- credset |>
-  mutate(SNPID_FLAMES = glue("{CHR}:{POS}:{EA}:{NEA}"))
+  mutate(SNPID_FLAMES = glue(
+    "{CHR}:{format(POS, scientific = FALSE, trim = TRUE)}:{EA}:{NEA}"
+  ))
 
 # Derive ordered loci from the LOCUS column (format: "{chr}:{lead_pos}")
 locus_parts  <- do.call(rbind, strsplit(unique(credset$LOCUS), ":", fixed = TRUE))

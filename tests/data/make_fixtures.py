@@ -17,9 +17,7 @@ import pandas as pd
 from scipy.stats import chi2, norm
 
 OUT = Path(__file__).resolve().parent
-# Not a multiple of 1,000,000. R writes those positions as 2e+07, so the LOCUS
-# from ABF_FINEMAPPING and the variant IDs from PREPARE_FLAMES_INPUTS are wrong.
-# Once that's fixed in bin/, change this and text/ to 20,000,000 to test the fix.
+# tests/R/test_round_positions.R covers positions R could write as 2e+07
 LEAD = 20_000_500
 
 
