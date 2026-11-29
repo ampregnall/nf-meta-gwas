@@ -1,0 +1,41 @@
+// Wiring test: runs the real script block with fake tools, so it checks the
+// arguments, staging, and output patterns, but not the results.
+nextflow_process {
+
+    name "POPS (wiring)"
+    script "modules/pops.nf"
+    process "POPS"
+    config "./nextflow.config"
+    tag "wiring"
+
+    test("the MAGMA prefix matches the staged files") {
+        when {
+            process {
+                """
+                input[0] = channel.of(tuple(
+                    record(phenotype: 'T1', population: 'eur'),
+                    file("${projectDir}/tests/wiring/data/T1-eur.genes.raw"),
+                    file("${projectDir}/tests/wiring/data/T1-eur.genes.out")
+                ))
+                """
+            }
+        }
+        then {
+            assert process.success
+            assert process.out.pops_preds.size() == 1
+            assert process.out.pops_preds[0][0] == [phenotype: 'T1', population: 'eur']
+            assert Result.one(process.out.pops_preds[0][1]).fileName.toString() == 'T1-eur-pops.preds'
+            assert Result.commands(process.out.pops_preds[0][1]) == [
+                [
+                    'pops.py',
+                    '--gene_annot_path /ref/pops_genes.txt',
+                    '--feature_mat_prefix /ref/pops_features',
+                    '--num_feature_chunks 116',
+                    '--magma_prefix T1-eur',
+                    '--control_features /ref/pops_control.txt',
+                    '--out_prefix T1-eur-pops'
+                ].join(' ')
+            ]
+        }
+    }
+}

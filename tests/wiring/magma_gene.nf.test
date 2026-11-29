@@ -1,0 +1,42 @@
+// Wiring test: runs the real script block with fake tools, so it checks the
+// arguments, staging, and output patterns, but not the results.
+nextflow_process {
+
+    name "MAGMA_GENE (wiring)"
+    script "modules/magma_gene.nf"
+    process "MAGMA_GENE"
+    config "./nextflow.config"
+    tag "wiring"
+
+    test("has one file per output") {
+        when {
+            process {
+                """
+                input[0] = channel.of(tuple(
+                    record(phenotype: 'T1', population: 'eur'),
+                    file("${projectDir}/tests/wiring/data/T1-eur.magma-input.txt")
+                ))
+                """
+            }
+        }
+        then {
+            assert process.success
+            assert process.out.genes_raw.size() == 1
+            assert process.out.genes_raw[0][0] == [phenotype: 'T1', population: 'eur']
+            assert Result.one(process.out.genes_raw[0][1]).fileName.toString() == 'T1-eur.genes.raw'
+            assert process.out.genes_out.size() == 1
+            assert process.out.genes_out[0][0] == [phenotype: 'T1', population: 'eur']
+            assert Result.one(process.out.genes_out[0][1]).fileName.toString() == 'T1-eur.genes.out'
+            assert Result.commands(process.out.genes_raw[0][1]) == [
+                [
+                    'magma',
+                    '--bfile /ref/magma',
+                    '--gene-annot /ref/genes.annot',
+                    '--pval T1-eur.magma-input.txt use=SNP,P ncol=N',
+                    '--gene-model snp-wise=mean',
+                    '--out T1-eur'
+                ].join(' ')
+            ]
+        }
+    }
+}

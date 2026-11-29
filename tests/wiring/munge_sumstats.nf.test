@@ -1,0 +1,91 @@
+// Wiring test: runs the real script block with fake tools, so it checks the
+// arguments, staging, and output patterns, but not the results.
+nextflow_process {
+
+    name "MUNGE_SUMSTATS (wiring)"
+    script "modules/munge_sumstats.nf"
+    process "MUNGE_SUMSTATS"
+    config "./nextflow.config"
+    tag "wiring"
+
+    test("uses the references for the population") {
+        when {
+            process {
+                """
+                input[0] = channel.of(tuple(
+                    record(phenotype: 'T1', type: 'binary', population: 'afr', cohort: 'C1', col_overrides: ''),
+                    file("${projectDir}/tests/wiring/data/C1-T1-afr.sumstats.txt.gz")
+                ))
+                """
+            }
+        }
+        then {
+            assert process.success
+            assert process.out.sumstats_munged.size() == 1
+            assert process.out.sumstats_munged[0][0] == [phenotype: 'T1', type: 'binary', population: 'afr', cohort: 'C1', col_overrides: '']
+            assert Result.one(process.out.sumstats_munged[0][1]).fileName.toString() == 'T1-C1-afr.sumstats.munged.txt.gz'
+            assert process.out.filter_stats.size() == 1
+            assert process.out.filter_stats[0][0] == [phenotype: 'T1', type: 'binary', population: 'afr', cohort: 'C1', col_overrides: '']
+            assert Result.one(process.out.filter_stats[0][1]).fileName.toString() == 'T1-C1-afr.filter_stats.txt'
+            assert Result.commands(process.out.filter_stats[0][1]) == [
+                [
+                    'munge_sumstats.py',
+                    '--input C1-T1-afr.sumstats.txt.gz',
+                    '--output T1-C1-afr',
+                    '--type binary',
+                    '--mac 50',
+                    '--chain /ref/hg19ToHg38.chain.gz',
+                    '--fasta /ref/genome.fa',
+                    '--dbsnp /ref/dbsnp.vcf.gz',
+                    '--popvcf /ref/afr.vcf.gz',
+                    '--ldsc /ref/ldsc/AFR',
+                    '--threads 2',
+                    '--phenotype T1',
+                    '--cohort C1',
+                    '--population afr'
+                ].join(' ')
+            ]
+        }
+    }
+
+    test("column overrides stay one argument") {
+        when {
+            process {
+                """
+                input[0] = channel.of(tuple(
+                    record(phenotype: 'T1', type: 'binary', population: 'afr', cohort: 'C1', col_overrides: 'chrom=#CHR, pos=BP, ea=A1, nea=A2, beta=B, se=SE, eaf=FRQ'),
+                    file("${projectDir}/tests/wiring/data/C1-T1-afr.sumstats.txt.gz")
+                ))
+                """
+            }
+        }
+        then {
+            assert process.success
+            assert process.out.sumstats_munged.size() == 1
+            assert process.out.sumstats_munged[0][0] == [phenotype: 'T1', type: 'binary', population: 'afr', cohort: 'C1', col_overrides: 'chrom=#CHR, pos=BP, ea=A1, nea=A2, beta=B, se=SE, eaf=FRQ']
+            assert Result.one(process.out.sumstats_munged[0][1]).fileName.toString() == 'T1-C1-afr.sumstats.munged.txt.gz'
+            assert process.out.filter_stats.size() == 1
+            assert process.out.filter_stats[0][0] == [phenotype: 'T1', type: 'binary', population: 'afr', cohort: 'C1', col_overrides: 'chrom=#CHR, pos=BP, ea=A1, nea=A2, beta=B, se=SE, eaf=FRQ']
+            assert Result.one(process.out.filter_stats[0][1]).fileName.toString() == 'T1-C1-afr.filter_stats.txt'
+            assert Result.commands(process.out.filter_stats[0][1]) == [
+                [
+                    'munge_sumstats.py',
+                    '--input C1-T1-afr.sumstats.txt.gz',
+                    '--output T1-C1-afr',
+                    '--type binary',
+                    '--mac 50',
+                    '--chain /ref/hg19ToHg38.chain.gz',
+                    '--fasta /ref/genome.fa',
+                    '--dbsnp /ref/dbsnp.vcf.gz',
+                    '--popvcf /ref/afr.vcf.gz',
+                    '--ldsc /ref/ldsc/AFR',
+                    '--threads 2',
+                    '--phenotype T1',
+                    '--cohort C1',
+                    '--population afr',
+                    '--col_overrides [chrom=#CHR, pos=BP, ea=A1, nea=A2, beta=B, se=SE, eaf=FRQ]'
+                ].join(' ')
+            ]
+        }
+    }
+}

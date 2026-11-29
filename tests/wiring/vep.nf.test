@@ -1,0 +1,48 @@
+// Wiring test: runs the real script block with fake tools, so it checks the
+// arguments, staging, and output patterns, but not the results.
+nextflow_process {
+
+    name "VEP (wiring)"
+    script "modules/vep.nf"
+    process "VEP"
+    config "./nextflow.config"
+    tag "wiring"
+
+    test("the summary and warnings files aren't outputs") {
+        when {
+            process {
+                """
+                input[0] = channel.of(tuple(
+                    record(phenotype: 'T1', population: 'eur'),
+                    file("${projectDir}/tests/wiring/data/T1-eur.vep_input.vep")
+                ))
+                """
+            }
+        }
+        then {
+            assert process.success
+            assert process.out.vep_annotation.size() == 1
+            assert process.out.vep_annotation[0][0] == [phenotype: 'T1', population: 'eur']
+            assert Result.one(process.out.vep_annotation[0][1]).fileName.toString() == 'T1-eur.vep_annotation.tab'
+            assert Result.commands(process.out.vep_annotation[0][1]) == [
+                [
+                    'vep',
+                    '--input_file T1-eur.vep_input.vep',
+                    '--output_file T1-eur.vep_annotation.tab',
+                    '--cache',
+                    '--offline',
+                    '--pick',
+                    '--symbol',
+                    '--variant_class',
+                    '--tab',
+                    '--fields Uploaded_variation,SYMBOL,Consequence,IMPACT,VARIANT_CLASS',
+                    '--dir /ref/vep',
+                    '--species homo_sapiens',
+                    '--assembly GRCh38',
+                    '--force_overwrite',
+                    '--fork 2'
+                ].join(' ')
+            ]
+        }
+    }
+}
