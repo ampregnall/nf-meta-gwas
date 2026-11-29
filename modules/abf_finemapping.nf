@@ -1,3 +1,10 @@
+nextflow.enable.types = true
+
+record Meta {
+    phenotype: String
+    population: String
+}
+
 process ABF_FINEMAPPING {
     cpus 1
     container 'ghcr.io/ampregnall/nf-meta-gwas/meta-analysis:latest'
@@ -6,10 +13,10 @@ process ABF_FINEMAPPING {
     errorStrategy { task.exitStatus in 137..140 ? 'retry' : 'finish' }
 
     input:
-        tuple val(meta), path(sumstats), path(lead_variants)
+        tuple(meta: Meta, sumstats: Path, lead_variants: Path)
 
     output:
-        tuple val(meta), path("*.credset.txt"), emit: credset
+        credset: Tuple<Meta, Path> = tuple(meta, file("*.credset.txt"))
 
     script:
     def prefix = "${meta.phenotype}-${meta.population}"
