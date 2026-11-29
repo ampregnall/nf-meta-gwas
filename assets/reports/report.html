@@ -1,0 +1,29 @@
+<script>
+document.querySelectorAll('.table-block').forEach(function (block) {
+  var input = block.querySelector('input');
+  if (!input) return;
+  var rows = Array.from(block.querySelectorAll('tbody tr'));
+  var count = block.querySelector('.row-count');
+  input.addEventListener('input', function () {
+    var q = input.value.trim().toLowerCase(), shown = 0;
+    rows.forEach(function (row) {
+      var match = row.textContent.toLowerCase().includes(q);
+      row.style.display = match ? '' : 'none';
+      if (match) shown++;
+    });
+    count.textContent = shown + ' of ' + rows.length + ' rows';
+  });
+});
+document.querySelectorAll('.viewer').forEach(function (viewer) {
+  var select = viewer.querySelector('select');
+  var items = Array.from(viewer.querySelectorAll('.viewer-item'));
+  function show(i) {
+    i = (i + items.length) % items.length;
+    select.selectedIndex = i;
+    items.forEach(function (item, k) { item.hidden = k !== i; });
+  }
+  select.addEventListener('change', function () { show(select.selectedIndex); });
+  viewer.querySelector('.prev').addEventListener('click', function () { show(select.selectedIndex - 1); });
+  viewer.querySelector('.next').addEventListener('click', function () { show(select.selectedIndex + 1); });
+});
+</script>

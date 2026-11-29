@@ -99,7 +99,7 @@ workflow {
         .map { meta, f -> [[phenotype: meta.phenotype], f] }
         .groupTuple(by: 0)
 
-    LOCUS_PLOT(
+    ch_locus_plots = LOCUS_PLOT(
         ch_locus_summary.locus_summary
             .filter { _meta, locus -> locus.countLines() > 1 }
             .join(ch_all_meta_by_phenotype, by: 0)
@@ -122,10 +122,10 @@ workflow {
     TISSUE_ENRICHMENT(ch_collected_meta.sumstats)
 
     // Manhattan and QQ plots for each input GWAS (post-munging)
-    PLOT_INPUT_GWAS(ch_sumstats_munged.sumstats_munged)
+    ch_plot_input = PLOT_INPUT_GWAS(ch_sumstats_munged.sumstats_munged)
 
     // Manhattan and QQ plots for each meta-analysis result
-    PLOT_META_GWAS(ch_collected_meta.sumstats)
+    ch_plot_meta = PLOT_META_GWAS(ch_collected_meta.sumstats)
 
     // ---------------------------------------------------------------------------
     // QC figures (Issue #4)
@@ -139,17 +139,17 @@ workflow {
         .map { meta, tsv -> [[phenotype: meta.phenotype], tsv] }
         .groupTuple(by: 0)
 
-    QC_COHORT_SUMMARY(
+    ch_qc_cohort = QC_COHORT_SUMMARY(
         ch_filter_stats_collected.filter_stats
             .join(ch_ldsc_collected.ldsc_h2,          by: 0)
             .join(ch_qc_summaries_by_phenotype,        by: 0)
     )
 
     // Meta-analysis heterogeneity and N_CONTRIBUTIONS QC plots
-    QC_META_GWAS(ch_collected_meta.sumstats)
+    ch_qc_meta = QC_META_GWAS(ch_collected_meta.sumstats)
 
     // 99% credible set size distribution violin plot per phenotype
-    QC_CREDSET_SIZES(
+    ch_qc_credsets = QC_CREDSET_SIZES(
         ch_abf.credset
             .map { meta, f -> [[phenotype: meta.phenotype], f] }
             .groupTuple(by: 0)
@@ -193,12 +193,13 @@ workflow {
     // Annotates each credset with the most severe VEP consequence per variant.
     // ---------------------------------------------------------------------------
 
+    def ch_vep_annotated = channel.empty()
     if (params.vep_cache) {
         ch_vep_prep = PREPARE_VEP_INPUT(ch_abf.credset)
         ch_vep_out  = VEP(ch_vep_prep.vep_input)
-        ANNOTATE_CREDSET_VEP(
+        ch_vep_annotated = ANNOTATE_CREDSET_VEP(
             ch_abf.credset.join(ch_vep_out.vep_annotation, by: 0)
-        )
+        ).annotated_credset
     }
 
     // ---------------------------------------------------------------------------
@@ -207,6 +208,7 @@ workflow {
     // results aggregated per phenotype.
     // ---------------------------------------------------------------------------
 
+    def ch_coloc_results = channel.empty()
     if (params.eqtl_catalog_path) {
         ch_eqtl_files = channel.fromPath("${params.eqtl_catalog_path}/*.parquet")
 
@@ -221,7 +223,7 @@ workflow {
 
         ch_hyprcoloc = HYPRCOLOC(ch_for_coloc)
 
-        COLLECT_HYPRCOLOC(
+        ch_coloc = COLLECT_HYPRCOLOC(
             ch_hyprcoloc.results
                 .map  { meta, tsv -> [[phenotype: meta.phenotype], tsv] }
                 .groupTuple(by: 0)
@@ -232,6 +234,7 @@ workflow {
                     by: 0
                 )
         )
+        ch_coloc_results = ch_coloc.results
     }
 
     // ---------------------------------------------------------------------------
@@ -244,41 +247,68 @@ workflow {
         .map { meta, f -> [[phenotype: meta.phenotype], f] }
         .groupTuple(by: 0)
 
-    ch_for_annotation = ch_locus_summary.locus_summary
-        .join(ch_credsets_by_phenotype, by: 0)
-
-    def ch_locus_annotated
-    if (params.flames_annotation_data && ch_flames != null) {
-        ch_flames_scores_by_phen = ch_flames.scores
-            .map { meta, dir -> [[phenotype: meta.phenotype], dir.toAbsolutePath().toString()] }
+    // One entry per phenotype: [meta, [populations, score directories]]
+    def ch_flames_by_phenotype = channel.empty()
+    if (ch_flames != null) {
+        ch_flames_by_phenotype = ch_flames.scores
+            .map { meta, dir -> [[phenotype: meta.phenotype], [meta.population, dir]] }
             .groupTuple(by: 0)
-            .map { meta, dirs -> [meta, dirs] }
-
-        ch_locus_annotated = ANNOTATE_LOCI(
-            ch_for_annotation.join(ch_flames_scores_by_phen, by: 0)
-        )
-    } else {
-        ch_locus_annotated = ANNOTATE_LOCI(
-            ch_for_annotation.map { meta, locus, credsets -> [meta, locus, credsets, []] }
-        )
+            .map { meta, pairs ->
+                def sorted = pairs.sort { pair -> pair[0] }
+                [meta, [sorted.collect { pair -> pair[0] }, sorted.collect { pair -> pair[1] }]]
+            }
     }
+
+    // remainder: true keeps phenotypes without GWS hits, which have no
+    // credible sets or FLAMES results (issue #28)
+    ch_locus_annotated = ANNOTATE_LOCI(
+        ch_locus_summary.locus_summary
+            .join(ch_credsets_by_phenotype, by: 0, remainder: true)
+            .join(ch_flames_by_phenotype,   by: 0, remainder: true)
+            .map { meta, locus, credsets, flames ->
+                [meta, locus, credsets ?: [], flames ? flames[0] : [], flames ? flames[1] : []]
+            }
+    )
 
     // ---------------------------------------------------------------------------
     // HTML reports: QC report and results report, one of each per phenotype.
+    // Plots and tables are passed as inputs, so each report waits for them and
+    // -resume re-renders it when they change (issue #29).
     // ---------------------------------------------------------------------------
 
-    def run_vep       = params.vep_cache              as boolean
-    def run_hyprcoloc = params.eqtl_catalog_path      as boolean
-    def run_flames    = params.flames_annotation_data as boolean
+    def run_vep       = params.vep_cache         as boolean
+    def run_hyprcoloc = params.eqtl_catalog_path as boolean
+    def run_flames    = ch_flames != null
 
-    ch_report_input = ch_locus_annotated.locus_annotated
-        .join(ch_credsets_by_phenotype,               by: 0)
-        .join(ch_filter_stats_collected.filter_stats, by: 0)
-        .join(ch_ldsc_collected.ldsc_h2,              by: 0)
-        .map { meta, locus, credsets, fs, ldsc ->
-            tuple(meta, locus, credsets, fs, ldsc,
-                  run_vep, run_hyprcoloc, run_flames)
+    ch_report_files = channel.empty()
+        .mix(
+            ch_plot_input.qq_png,
+            ch_plot_meta.manhattan_png,
+            ch_plot_meta.qq_png,
+            ch_qc_input.qc_plots,
+            ch_qc_cohort,
+            ch_qc_meta,
+            ch_qc_credsets,
+            ch_locus_plots.png,
+            ch_vep_annotated,
+            ch_coloc_results
+        )
+        .map { meta, files -> [[phenotype: meta.phenotype], files] }
+        .groupTuple(by: 0)
+        .map { meta, files ->
+            def keep = files.flatten().findAll { f -> !f.name.endsWith('.pdf') }
+            [meta, keep.sort { f -> f.name }]
         }
 
-    RENDER_REPORT(ch_report_input)
+    ch_report_input = ch_locus_annotated.locus_annotated
+        .join(ch_filter_stats_collected.filter_stats, by: 0, failOnMismatch: true)
+        .join(ch_ldsc_collected.ldsc_h2,              by: 0, failOnMismatch: true)
+        .join(ch_report_files,                        by: 0, failOnMismatch: true)
+        .join(ch_credsets_by_phenotype,               by: 0, remainder: true)
+        .map { meta, locus, fs, ldsc, files, credsets ->
+            tuple(meta, locus, credsets ?: [], fs, ldsc,
+                  run_vep, run_hyprcoloc, run_flames, files)
+        }
+
+    RENDER_REPORT(ch_report_input, file("${projectDir}/assets/reports"))
 }

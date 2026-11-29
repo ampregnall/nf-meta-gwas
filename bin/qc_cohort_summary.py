@@ -5,20 +5,19 @@ import matplotlib
 matplotlib.use("Agg")
 
 import argparse
-import numpy as np
 import pandas as pd
-import warnings
 import plotnine as p9
 from plotnine import (
     ggplot, aes, geom_col, geom_crossbar, geom_linerange, geom_hline,
-    geom_errorbar, geom_blank, facet_wrap, scale_fill_manual, scale_x_discrete,
-    scale_y_continuous, theme_classic, theme, element_text, element_blank,
+    geom_point, geom_blank, facet_wrap, scale_fill_manual, scale_x_discrete,
+    scale_y_continuous, theme, element_text,
 )
 
-FIG_WIDTH = 8
-FIG_HEIGHT = 5
-DPI = 300
-PALETTE = ["#045ea7", "#82afd3", "#990000", "#f4a261", "#2a9d8f", "#e9c46a"]
+from plot_style import (
+    BLUE, BLUE_STEPS, MUTED, count_labels, save_plot, theme_report,
+)
+
+WIDE, TALL = 11, 7
 
 
 def parse_args():
@@ -31,7 +30,7 @@ def parse_args():
 
 
 def _cohort_label(row):
-    return f"{row['cohort']}\n({row['population']})"
+    return f"{row['cohort']} {str(row['population']).upper()}"
 
 
 def filter_cascade_plot(path):
@@ -55,20 +54,15 @@ def filter_cascade_plot(path):
     plot_df = pd.concat(long, ignore_index=True)
     step_order = [s for s, _ in available]
     plot_df["step"] = pd.Categorical(plot_df["step"], categories=step_order, ordered=True)
-    color_map = {s: PALETTE[i % len(PALETTE)] for i, s in enumerate(step_order)}
+    color_map = dict(zip(step_order, BLUE_STEPS))
     return (
         ggplot(plot_df, aes(x="label", y="n", fill="step"))
-        + geom_col(position="dodge", alpha=0.85)
-        + scale_fill_manual(values=color_map, name="Filter step")
-        + scale_x_discrete(name="Cohort (population)")
-        + scale_y_continuous(name="Variant count")
-        + theme_classic()
-        + theme(
-            figure_size=(FIG_WIDTH, FIG_HEIGHT),
-            axis_text_x=element_text(size=8, angle=20, ha="right"),
-            legend_title=element_text(size=9),
-            legend_text=element_text(size=8),
-        )
+        + geom_col(position=p9.position_dodge(width=0.8), width=0.72)
+        + scale_fill_manual(values=color_map, name=" ")
+        + scale_x_discrete(name="")
+        + scale_y_continuous(name="Variants", labels=count_labels)
+        + theme_report(WIDE)
+        + theme(axis_text_x=element_text(size=11, angle=35, ha="right"))
     )
 
 
@@ -99,24 +93,17 @@ def ldsc_summary_plot(path):
     ref_lines = plot_df[plot_df["ref"].notna()][["panel", "ref"]].drop_duplicates()
     return (
         ggplot(plot_df, aes(x="label", y="value"))
-        + geom_col(fill=PALETTE[0], alpha=0.8)
-        + geom_errorbar(
-            aes(ymin="value - se", ymax="value + se"),
-            width=0.25, color="#333333"
-        )
+        + geom_linerange(aes(ymin="value - se", ymax="value + se"), color=BLUE, size=1)
+        + geom_point(color=BLUE, size=3.2, stroke=0)
         + (geom_hline(
                data=ref_lines, mapping=aes(yintercept="ref"),
-               linetype="dashed", color="#cc0000", size=0.5
+               linetype="dashed", color=MUTED, size=0.6
            ) if not ref_lines.empty else geom_blank())
         + facet_wrap("panel", scales="free_y", ncol=2)
-        + scale_x_discrete(name="Cohort (population)")
-        + scale_y_continuous(name="Value")
-        + theme_classic()
-        + theme(
-            figure_size=(FIG_WIDTH, FIG_HEIGHT),
-            axis_text_x=element_text(size=7, angle=20, ha="right"),
-            strip_text=element_text(size=9),
-        )
+        + scale_x_discrete(name="")
+        + scale_y_continuous(name="Estimate ± SE")
+        + theme_report(WIDE, TALL)
+        + theme(axis_text_x=element_text(size=10, angle=35, ha="right"))
     )
 
 
@@ -128,32 +115,18 @@ def effect_size_comparison_plot(qc_paths):
         ggplot(df, aes(x="label"))
         + geom_linerange(
             aes(ymin="whisker_lo", ymax="whisker_hi"),
-            color=PALETTE[0], size=0.6
+            color=BLUE, size=0.9
         )
         + geom_crossbar(
             aes(y="median_beta", ymin="q1_beta", ymax="q3_beta"),
-            fill=PALETTE[1], color=PALETTE[0], alpha=0.8, width=0.5
+            fill="#cce3fd", color=BLUE, width=0.5
         )
-        + geom_hline(yintercept=0, linetype="dashed", color="#444444", size=0.4)
-        + scale_x_discrete(name="Cohort (population)")
+        + geom_hline(yintercept=0, linetype="dashed", color=MUTED, size=0.6)
+        + scale_x_discrete(name="")
         + scale_y_continuous(name="Effect size (BETA)")
-        + theme_classic()
-        + theme(
-            figure_size=(FIG_WIDTH, FIG_HEIGHT),
-            axis_text_x=element_text(size=8, angle=20, ha="right"),
-            axis_title=element_text(size=10),
-        )
+        + theme_report(WIDE)
+        + theme(axis_text_x=element_text(size=11, angle=35, ha="right"))
     )
-
-
-def save_plot(plot, prefix, suffix):
-    for ext in ("png", "pdf"):
-        with warnings.catch_warnings():
-            warnings.simplefilter("ignore")
-            p9.ggsave(
-                plot, filename=f"{prefix}.{suffix}.{ext}",
-                dpi=DPI, width=FIG_WIDTH, height=FIG_HEIGHT,
-            )
 
 
 def main():
@@ -161,13 +134,14 @@ def main():
 
     cascade = filter_cascade_plot(args.filter_stats)
     if cascade:
-        save_plot(cascade, args.output, "filter-cascade")
+        save_plot(cascade, args.output, "filter-cascade", WIDE)
 
     ldsc = ldsc_summary_plot(args.ldsc_h2)
     if ldsc:
-        save_plot(ldsc, args.output, "ldsc-summary")
+        save_plot(ldsc, args.output, "ldsc-summary", WIDE, TALL)
 
-    save_plot(effect_size_comparison_plot(args.qc_summaries), args.output, "effect-size-comparison")
+    save_plot(effect_size_comparison_plot(args.qc_summaries), args.output, "effect-size-comparison",
+              WIDE)
 
 
 if __name__ == "__main__":

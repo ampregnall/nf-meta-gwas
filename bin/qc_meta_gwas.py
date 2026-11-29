@@ -7,23 +7,21 @@ matplotlib.use("Agg")
 
 import argparse
 import os
-import warnings
 import numpy as np
 import pandas as pd
 import plotnine as p9
 from plotnine import (
-    ggplot, aes, geom_histogram, geom_col, geom_violin, geom_jitter,
-    geom_vline, scale_x_continuous, scale_x_discrete, scale_y_continuous,
-    scale_y_log10, scale_fill_manual, theme_classic, theme, element_text,
+    ggplot, aes, geom_col, geom_violin, geom_jitter, geom_vline,
+    scale_x_continuous, scale_x_discrete, scale_y_continuous,
+    scale_y_log10, theme, element_text,
 )
 
-FIG_WIDTH = 8
-FIG_HEIGHT = 5
-DPI = 300
-COLOR_MAIN = "#045ea7"
-COLOR_LIGHT = "#82afd3"
+from plot_style import (
+    BLUE, BLUE_LIGHT, MUTED, count_labels, pop_sort_key, save_plot, theme_report,
+)
 
-POP_ORDER = ["all", "eur", "afr", "amr", "eas", "csa", "mid"]
+
+MIN_VIOLIN = 10  # fewest credible sets needed to draw a violin
 
 
 def parse_args():
@@ -46,21 +44,31 @@ def load_meta(path):
 
 
 def heterogeneity_plot(df):
-    """Histogram of I² with reference lines at 25, 50, and 75%."""
-    sub = df[["I2"]].copy()
-    sub["I2"] = pd.to_numeric(sub["I2"], errors="coerce")
-    sub = sub.dropna()
-    # I2 is only meaningful for multi-cohort variants; 0 includes single-cohort
+    """Histogram of I² for variants in at least two cohorts.
+
+    meta_analysis.R writes I² as a fraction (0-1). It isn't defined for
+    variants in one cohort, so those are left out. Returns None if no
+    variants are left.
+    """
+    sub = df[["I2"]].apply(pd.to_numeric, errors="coerce")
+    if "N_CONTRIBUTIONS" in df.columns:
+        sub = sub[pd.to_numeric(df["N_CONTRIBUTIONS"], errors="coerce") >= 2]
+    sub = sub.dropna() * 100
+    if sub.empty:
+        return None
+    high = (sub["I2"] >= 50).mean() * 100
+    # Count the bins here: axis limits can silently drop the first and last bars
+    counts, edges = np.histogram(sub["I2"], bins=np.arange(0, 101, 5))
+    bins = pd.DataFrame({"mid": (edges[:-1] + edges[1:]) / 2, "n": counts})
     return (
-        ggplot(sub, aes(x="I2"))
-        + geom_histogram(bins=50, fill=COLOR_MAIN, color="white", alpha=0.85)
-        + geom_vline(xintercept=25, linetype="dashed", color="#cc0000", size=0.5)
-        + geom_vline(xintercept=50, linetype="dashed", color="#cc0000", size=0.5)
-        + geom_vline(xintercept=75, linetype="dashed", color="#cc0000", size=0.5)
-        + scale_x_continuous(name="I² (%)", limits=(0, 100))
-        + scale_y_continuous(name="Variant count")
-        + theme_classic()
-        + theme(figure_size=(FIG_WIDTH, FIG_HEIGHT), axis_title=element_text(size=10))
+        ggplot(bins, aes(x="mid", y="n"))
+        + geom_col(fill=BLUE, width=4.5)
+        + geom_vline(xintercept=[25, 50, 75], linetype="dashed", color=MUTED, size=0.5)
+        + scale_x_continuous(name="I² (%)", breaks=[0, 25, 50, 75, 100])
+        + scale_y_continuous(name="Variants", labels=count_labels)
+        + p9.labs(title=f"{len(sub):,} variants in 2 or more cohorts; {high:.1f}% have I² of at least 50%")
+        + theme_report()
+        + theme(plot_title=element_text(size=12, color=MUTED))
     )
 
 
@@ -79,11 +87,10 @@ def n_contributions_plot(df):
     )
     return (
         ggplot(counts, aes(x="n_cohorts_f", y="n_variants"))
-        + geom_col(fill=COLOR_MAIN, alpha=0.85)
+        + geom_col(fill=BLUE, width=0.6)
         + scale_x_discrete(name="Number of contributing cohorts")
-        + scale_y_continuous(name="Variant count")
-        + theme_classic()
-        + theme(figure_size=(FIG_WIDTH, FIG_HEIGHT), axis_title=element_text(size=10))
+        + scale_y_continuous(name="Variants", labels=count_labels)
+        + theme_report()
     )
 
 
@@ -108,37 +115,28 @@ def credset_violin_plot(df):
     """Violin plot of 99% credible set sizes per population (log y-axis)."""
     ordered = sorted(
         df["population"].unique(),
-        key=lambda x: POP_ORDER.index(x.lower()) if x.lower() in POP_ORDER else len(POP_ORDER),
+        key=pop_sort_key,
     )
     df = df.copy()
     df["population"] = pd.Categorical(df["population"], categories=ordered, ordered=True)
 
+    # A violin drawn from a few points shows a shape that isn't in the data
+    n_per_pop = df.groupby("population", observed=True)["cs_size"].transform("size")
+    violins = df[n_per_pop >= MIN_VIOLIN]
+
+    plot = ggplot(df, aes(x="population", y="cs_size"))
+    if not violins.empty:
+        plot = plot + geom_violin(data=violins, fill=BLUE_LIGHT, color="none", alpha=0.45, scale="width")
     return (
-        ggplot(df, aes(x="population", y="cs_size"))
-        + geom_violin(fill=COLOR_MAIN, color="white", alpha=0.80, trim=True, scale="width")
-        + geom_jitter(width=0.12, size=0.9, alpha=0.55, color=COLOR_LIGHT, stroke=0)
+        plot
+        + geom_jitter(width=0.14, height=0, size=2.6, alpha=0.75, color=BLUE, stroke=0, random_state=42)
         + scale_y_log10(
             name="99% credible set size (variants)",
-            breaks=[1, 2, 5, 10, 25, 50, 100, 250, 500],
+            breaks=[1, 2, 5, 10, 25, 50, 100, 250, 500, 1000, 2500],
         )
-        + scale_x_discrete(name="Population")
-        + theme_classic()
-        + theme(
-            figure_size=(FIG_WIDTH, FIG_HEIGHT),
-            axis_title=element_text(size=10),
-            axis_text_x=element_text(size=9),
-        )
+        + scale_x_discrete(name="Population", limits=ordered)
+        + theme_report()
     )
-
-
-def save_plot(plot, prefix, suffix):
-    for ext in ("png", "pdf"):
-        with warnings.catch_warnings():
-            warnings.simplefilter("ignore")
-            p9.ggsave(
-                plot, filename=f"{prefix}.{suffix}.{ext}",
-                dpi=DPI, width=FIG_WIDTH, height=FIG_HEIGHT,
-            )
 
 
 def main():
@@ -157,7 +155,9 @@ def main():
         return
 
     if "I2" in df.columns:
-        save_plot(heterogeneity_plot(df), args.output, "heterogeneity")
+        het = heterogeneity_plot(df)
+        if het is not None:
+            save_plot(het, args.output, "heterogeneity")
 
     if "N_CONTRIBUTIONS" in df.columns:
         save_plot(n_contributions_plot(df), args.output, "n-contributions")

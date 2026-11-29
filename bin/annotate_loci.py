@@ -1,16 +1,16 @@
 #!/usr/bin/env python3
 """Annotate locus summary with NEAREST_GENE (from credsets) and optionally
-FLAMES gene prioritization.  Produces locus_annotated.txt with three new columns:
+FLAMES gene prioritization.  Produces locus_annotated.txt with five new columns:
   NEAREST_GENE         – modal nearest gene across credset variants at the locus
   PRIORITIZED_GENE     – FLAMES top gene when available, else NEAREST_GENE
   PRIORITIZATION_METHOD – "FLAMES" or "NEAREST_GENE"
+  FLAMES_SCORE          – FLAMES_scaled for the FLAMES gene
+  FLAMES_POPULATION     – meta-analysis the FLAMES gene came from
 """
 
 import argparse
-import glob
 import logging
 import os
-import sys
 
 import pandas as pd
 
@@ -21,9 +21,9 @@ log = logging.getLogger(__name__)
 def parse_args():
     p = argparse.ArgumentParser(description="Annotate locus summary")
     p.add_argument("--locus_summary", required=True)
-    p.add_argument("--credsets", nargs="+", required=True)
-    p.add_argument("--flames_scores", nargs="*", default=[],
-                   help="FLAMES scores directories (one per population)")
+    p.add_argument("--credsets", nargs="*", default=[])
+    p.add_argument("--flames", nargs="*", default=[], metavar="POP=DIR",
+                   help="FLAMES score directories, one per population")
     p.add_argument("--output", required=True)
     return p.parse_args()
 
@@ -83,124 +83,83 @@ def add_nearest_gene(locus_summary, credset_paths):
     return locus_summary.merge(nearest, on="LOCUS", how="left")
 
 
-def load_flames_top_genes(flames_score_dirs, locus_summary, credset_paths):
-    """Return {locus_int: gene_name} for the top FLAMES-prioritised gene per locus.
+def load_flames_top_genes(flames_dirs, locus_summary):
+    """Return one row per locus: LOCUS, FLAMES_GENE, FLAMES_SCORE, FLAMES_POPULATION.
 
-    FLAMES GenomicLocus integers are assigned by prepare_flames_inputs.R as
-    row_number() of credset loci sorted by (CHR, POS).  We reconstruct that
-    mapping here to translate FLAMES integers back to our locus_summary LOCUS ids.
+    FLAMES writes its confident predictions to FLAMES_scores.pred. The "locus"
+    column there is only the order FLAMES read the files in, and it restarts for
+    each population, so it can't be used as a locus ID. The annotation filename,
+    FLAMES_annotated_{CHR}:{LEAD_POS}.txt, identifies the locus instead.
+
+    The cross-population ("all") prediction is used when there is one; otherwise
+    the highest FLAMES_scaled score across populations is used.
     """
-    # Collect all files in the score directories
-    all_files = []
-    for d in flames_score_dirs:
-        if not os.path.isdir(d):
-            log.warning(f"FLAMES scores directory not found: {d}")
-            continue
-        for pattern in ("*.txt", "*.tsv"):
-            all_files.extend(glob.glob(os.path.join(d, pattern)))
-
-    if not all_files:
-        log.warning("No FLAMES score files found – skipping FLAMES gene prioritisation")
-        return {}
-
     frames = []
-    for f in all_files:
-        try:
-            df = pd.read_csv(f, sep="\t")
-            frames.append(df)
-        except Exception as e:
-            log.warning(f"Could not read FLAMES file {f}: {e}")
+    for population, directory in flames_dirs:
+        path = os.path.join(directory, "FLAMES_scores.pred")
+        if not os.path.exists(path):
+            log.warning(f"FLAMES predictions not found: {path}")
+            continue
+        df = pd.read_csv(path, sep="\t")
+        missing = {"filename", "symbol", "FLAMES_scaled"} - set(df.columns)
+        if missing:
+            raise ValueError(f"{path} is missing columns: {sorted(missing)}")
+        df["FLAMES_POPULATION"] = population
+        log.info(f"FLAMES: {len(df)} predictions for {population}")
+        frames.append(df)
 
+    frames = [f for f in frames if not f.empty]
     if not frames:
-        log.warning("FLAMES files could not be parsed – falling back to NEAREST_GENE")
-        return {}
+        return pd.DataFrame()
+    flames = pd.concat(frames, ignore_index=True)
 
-    flames_df = pd.concat(frames, ignore_index=True)
+    lead = flames["filename"].str.extract(r"FLAMES_annotated_(\d+):(\d+)\.txt$")
+    if lead.isna().any(axis=None):
+        bad = flames.loc[lead.isna().any(axis=1), "filename"].iloc[0]
+        raise ValueError(f"Cannot read the locus from FLAMES filename: {bad}")
+    flames["LEAD_CHR"] = lead[0].astype(int)
+    flames["LEAD_POS"] = lead[1].astype(int)
 
-    # Identify columns by name convention (case-insensitive)
-    cols_lower = {c.lower(): c for c in flames_df.columns}
-    gene_col = next((cols_lower[k] for k in cols_lower if "gene" in k), None)
-    locus_col = next(
-        (cols_lower[k] for k in cols_lower if "genomic" in k or ("locus" in k and "gene" not in k)),
-        None
+    loci = locus_summary[["LOCUS", "CHR", "LOCUS_START", "LOCUS_END"]].astype(int)
+    merged = flames.drop(columns="locus", errors="ignore").merge(
+        loci, left_on="LEAD_CHR", right_on="CHR"
     )
-    if gene_col is None or locus_col is None:
-        log.warning(f"Cannot identify gene/locus columns in FLAMES output. Columns: {flames_df.columns.tolist()}")
-        return {}
-
-    # Score column: first numeric column that isn't the locus column
-    numeric_cols = [c for c in flames_df.columns
-                    if pd.api.types.is_numeric_dtype(flames_df[c]) and c != locus_col]
-    score_col = numeric_cols[0] if numeric_cols else None
-
-    if score_col:
-        top_genes = (
-            flames_df.sort_values(score_col, ascending=False)
-            .drop_duplicates(subset=[locus_col])
-            [[locus_col, gene_col]]
-        )
-    else:
-        top_genes = flames_df.drop_duplicates(subset=[locus_col])[[locus_col, gene_col]]
-
-    log.info(f"FLAMES: identified {len(top_genes)} locus–gene pairs (locus={locus_col}, gene={gene_col})")
-
-    # Reconstruct GenomicLocus → locus_summary LOCUS mapping
-    # prepare_flames_inputs.R assigns GenomicLocus = row_number() of credset
-    # loci ordered by (chr, pos) where locus = "chr:pos"
-    cred_frames = []
-    for f in credset_paths:
-        try:
-            df = pd.read_csv(f, sep="\t", usecols=["LOCUS"])
-            cred_frames.append(df)
-        except Exception:
-            pass
-
-    if not cred_frames:
-        log.warning("Could not read credset loci for FLAMES mapping")
-        return {}
-
-    cred_loci_raw = pd.concat(cred_frames).drop_duplicates(subset=["LOCUS"])
-    split = cred_loci_raw["LOCUS"].str.split(":", expand=True)
-    cred_loci_raw = cred_loci_raw.copy()
-    cred_loci_raw["LOCUS_CHR"] = split[0].astype(int)
-    cred_loci_raw["LOCUS_POS"] = split[1].astype(int)
-    cred_loci_raw = cred_loci_raw.sort_values(["LOCUS_CHR", "LOCUS_POS"]).reset_index(drop=True)
-    cred_loci_raw["GenomicLocus"] = range(1, len(cred_loci_raw) + 1)
-
-    # Range-join credset loci → locus_summary integer LOCUS
-    loci = locus_summary[["LOCUS", "CHR", "LOCUS_START", "LOCUS_END"]].copy()
-    loci["CHR"] = loci["CHR"].astype(int)
-    loci["LOCUS_START"] = loci["LOCUS_START"].astype(int)
-    loci["LOCUS_END"] = loci["LOCUS_END"].astype(int)
-
-    mapped = cred_loci_raw.merge(loci, left_on="LOCUS_CHR", right_on="CHR")
-    mapped = mapped[
-        (mapped["LOCUS_POS"] >= mapped["LOCUS_START"]) &
-        (mapped["LOCUS_POS"] <= mapped["LOCUS_END"])
-    ][["GenomicLocus", "LOCUS"]].drop_duplicates()
-
-    result = top_genes.merge(mapped, left_on=locus_col, right_on="GenomicLocus", how="inner")
-    return dict(zip(result["LOCUS"], result[gene_col]))
+    merged = merged[merged["LEAD_POS"].between(merged["LOCUS_START"], merged["LOCUS_END"])].copy()
+    merged["is_all"] = merged["FLAMES_POPULATION"] == "all"
+    top = (
+        merged.sort_values(["is_all", "FLAMES_scaled"], ascending=False)
+        .drop_duplicates(subset="LOCUS")
+        .rename(columns={"symbol": "FLAMES_GENE", "FLAMES_scaled": "FLAMES_SCORE"})
+    )
+    return top[["LOCUS", "FLAMES_GENE", "FLAMES_SCORE", "FLAMES_POPULATION"]]
 
 
 def main():
     args = parse_args()
 
     locus_summary = pd.read_csv(args.locus_summary, sep="\t")
-
     locus_summary = add_nearest_gene(locus_summary, args.credsets)
+    if "GENE" in locus_summary.columns:
+        # No credible set at this locus: use the lead variant's gene
+        locus_summary["NEAREST_GENE"] = locus_summary["NEAREST_GENE"].fillna(locus_summary["GENE"])
     locus_summary["PRIORITIZED_GENE"] = locus_summary["NEAREST_GENE"]
     locus_summary["PRIORITIZATION_METHOD"] = "NEAREST_GENE"
+    locus_summary["FLAMES_SCORE"] = float("nan")
+    locus_summary["FLAMES_POPULATION"] = pd.Series(pd.NA, index=locus_summary.index, dtype="object")
 
-    if args.flames_scores:
-        flames_genes = load_flames_top_genes(args.flames_scores, locus_summary, args.credsets)
-        if flames_genes:
-            mask = locus_summary["LOCUS"].isin(flames_genes)
-            locus_summary.loc[mask, "PRIORITIZED_GENE"] = (
-                locus_summary.loc[mask, "LOCUS"].map(flames_genes)
-            )
+    if args.flames and not locus_summary.empty:
+        flames_dirs = [item.split("=", 1) for item in args.flames]
+        top = load_flames_top_genes(flames_dirs, locus_summary)
+        if not top.empty:
+            top = top.set_index("LOCUS")
+            mask = locus_summary["LOCUS"].isin(top.index)
+            ids = locus_summary.loc[mask, "LOCUS"]
+            locus_summary.loc[mask, "PRIORITIZED_GENE"] = ids.map(top["FLAMES_GENE"])
+            locus_summary.loc[mask, "FLAMES_SCORE"] = ids.map(top["FLAMES_SCORE"])
+            locus_summary.loc[mask, "FLAMES_POPULATION"] = ids.map(top["FLAMES_POPULATION"])
             locus_summary.loc[mask, "PRIORITIZATION_METHOD"] = "FLAMES"
-            log.info(f"FLAMES prioritised {mask.sum()} of {len(locus_summary)} loci")
+        n = int((locus_summary["PRIORITIZATION_METHOD"] == "FLAMES").sum())
+        log.info(f"FLAMES prioritised {n} of {len(locus_summary)} loci")
 
     locus_summary.to_csv(args.output, sep="\t", index=False)
     log.info(f"Written: {args.output}")

@@ -11,13 +11,12 @@ import pandas as pd
 from scipy import stats
 import plotnine as p9
 
+from plot_style import BLUE, BLUE_LIGHT, INK, MUTED, RED, save_plot, theme_report
+
 GWS_THRESHOLD = 5e-8
-COLOR_ODD = "#045ea7"
-COLOR_EVEN = "#82afd3"
-COLOR_SIG = "#990000"
-FIG_WIDTH = 8
-FIG_HEIGHT = 5
-DPI = 300
+MANHATTAN_WIDTH = 12
+MANHATTAN_HEIGHT = 5.5
+QQ_SIZE = 6
 CHR_GAP = 5_000_000
 
 
@@ -96,20 +95,10 @@ def add_cumulative_pos(df):
 
 
 def assign_colors(df):
-    """
-    Whole chromosomes that contain at least one GWS variant → COLOR_SIG.
-    Remaining odd chromosomes → COLOR_ODD, even → COLOR_EVEN.
-    """
-    gws_line = -np.log10(GWS_THRESHOLD)
-    sig_chroms = set(df.loc[df["mlog10p"] >= gws_line, "CHR"].unique())
-
-    def _color(chrom):
-        if chrom in sig_chroms:
-            return COLOR_SIG
-        return COLOR_ODD if chrom % 2 == 1 else COLOR_EVEN
-
+    """Alternate two blues by chromosome. Only GWS variants are red."""
     df = df.copy()
-    df["color"] = df["CHR"].map(_color)
+    df["color"] = np.where(df["CHR"] % 2 == 1, BLUE, BLUE_LIGHT)
+    df.loc[df["mlog10p"] >= -np.log10(GWS_THRESHOLD), "color"] = RED
     return df
 
 
@@ -190,30 +179,30 @@ def manhattan_plot(df, offsets, annotations, gtf_path):
     x_breaks = [ticks[c] for c in sorted(ticks)]
     x_labels = [str(c) for c in sorted(ticks)]
     sig_line = -np.log10(GWS_THRESHOLD)
-    color_vals = sorted(df["color"].unique())
+    is_gws = df["color"] == RED
+    y_max = max(df["mlog10p"].max(), sig_line) * 1.2  # leave room for gene labels
 
     plot = (
-        p9.ggplot(df, p9.aes(x="cumpos", y="mlog10p", color="color"))
-        + p9.geom_point(size=0.35, alpha=0.75, stroke=0)
-        + p9.geom_hline(yintercept=sig_line, linetype="dashed", color="#444444", size=0.4)
-        + p9.scale_color_manual(values={c: c for c in color_vals}, guide=None)
+        p9.ggplot(df[~is_gws], p9.aes(x="cumpos", y="mlog10p", color="color"))
+        + p9.geom_point(size=1.6, stroke=0)
+        + p9.geom_hline(yintercept=sig_line, linetype="dashed", color=MUTED, size=0.5)
+        + p9.scale_color_identity(guide=None)
         + p9.scale_x_continuous(
             breaks=x_breaks,
             labels=x_labels,
-            expand=(0.01, 0),
+            expand=(0.03, 0),
             name="Chromosome",
         )
         + p9.scale_y_continuous(
+            limits=(0, y_max),
             expand=(0.01, 0),
             name=r"$-\log_{10}(p)$",
         )
-        + p9.theme_classic()
-        + p9.theme(
-            figure_size=(FIG_WIDTH, FIG_HEIGHT),
-            axis_text_x=p9.element_text(size=7),
-            axis_title=p9.element_text(size=10),
-        )
+        + theme_report(MANHATTAN_WIDTH, MANHATTAN_HEIGHT)
+        + p9.theme(axis_text_x=p9.element_text(size=10))
     )
+    if is_gws.any():
+        plot = plot + p9.geom_point(data=df[is_gws], size=2.4, stroke=0)
 
     if not annotations.empty:
         positions = list(zip(annotations["CHR"].tolist(), annotations["POS"].tolist()))
@@ -224,15 +213,17 @@ def manhattan_plot(df, offsets, annotations, gtf_path):
         )
         plot = (
             plot
-            + p9.geom_point(data=annotations, color="black", size=1.5, stroke=0)
+            + p9.geom_point(data=annotations, color=INK, size=2.6, stroke=0)
             + p9.geom_text(
                 data=annotations,
                 mapping=p9.aes(label="label"),
-                color="black",
-                size=6,
-                nudge_y=0.25,
+                color=INK,
+                size=9,
                 va="bottom",
-                fontweight="bold",
+                fontstyle="italic",
+                nudge_y=y_max * 0.015,
+                angle=35,  # angled so neighboring labels are less likely to overlap
+                ha="left",
             )
         )
 
@@ -255,40 +246,26 @@ def qq_plot(df):
         below = below.sample(frac=0.05, random_state=42)
     qq_df = pd.concat([above, below], ignore_index=True)
 
-    max_val = max(qq_df["mlog10p"].max(), qq_df["expected"].max()) * 1.05
+    # Separate limits: one shared limit squeezes the points when a signal is strong
+    x_max = qq_df["expected"].max() * 1.05
+    y_max = max(qq_df["mlog10p"].max() * 1.05, x_max)
 
     return (
         p9.ggplot(qq_df, p9.aes(x="expected", y="mlog10p"))
-        + p9.geom_point(size=0.35, alpha=0.75, color=COLOR_ODD, stroke=0)
-        + p9.geom_abline(slope=1, intercept=0, color="#cc0000", linetype="dashed", size=0.5)
+        + p9.geom_point(size=2, color=BLUE, stroke=0)
+        + p9.geom_abline(slope=1, intercept=0, color=MUTED, linetype="dashed", size=0.7)
         + p9.scale_x_continuous(
-            limits=(0, max_val),
+            limits=(0, x_max),
             expand=(0.01, 0),
             name=r"Expected $-\log_{10}(p)$",
         )
         + p9.scale_y_continuous(
-            limits=(0, max_val),
+            limits=(0, y_max),
             expand=(0.01, 0),
             name=r"Observed $-\log_{10}(p)$",
         )
-        + p9.theme_classic()
-        + p9.theme(figure_size=(FIG_WIDTH, FIG_HEIGHT))
+        + theme_report(QQ_SIZE, QQ_SIZE, grid="both")
     )
-
-
-# ---------------------------------------------------------------------------
-# Save
-# ---------------------------------------------------------------------------
-
-def save_plot(plot, prefix, suffix):
-    for ext in ("png", "pdf"):
-        p9.ggsave(
-            plot,
-            filename=f"{prefix}.{suffix}.{ext}",
-            dpi=DPI,
-            width=FIG_WIDTH,
-            height=FIG_HEIGHT,
-        )
 
 
 # ---------------------------------------------------------------------------
@@ -310,8 +287,9 @@ def main():
     df = assign_colors(df)
 
     annotations = get_gws_annotations(df)
-    save_plot(manhattan_plot(df, offsets, annotations, args.gtf), args.output, "manhattan")
-    save_plot(qq_plot(df), args.output, "qq")
+    save_plot(manhattan_plot(df, offsets, annotations, args.gtf), args.output, "manhattan",
+              MANHATTAN_WIDTH, MANHATTAN_HEIGHT)
+    save_plot(qq_plot(df), args.output, "qq", QQ_SIZE, QQ_SIZE)
 
 
 if __name__ == "__main__":

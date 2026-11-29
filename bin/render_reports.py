@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Generate QC and results Quarto HTML reports for a single phenotype.
 
-Writes a params.yml, copies both .qmd templates into the working directory,
+Writes a params.yml, copies the report templates into the working directory,
 then invokes quarto render for each report.
 """
 
@@ -18,16 +18,16 @@ import yaml
 def parse_args():
     p = argparse.ArgumentParser(description="Render Quarto HTML reports")
     p.add_argument("--phenotype", required=True)
-    p.add_argument("--results_dir", required=True, help="Path to top-level results/ directory")
+    p.add_argument("--files_dir", required=True, help="Directory with this phenotype's plots and tables")
     p.add_argument("--locus_annotated", required=True)
-    p.add_argument("--credsets", nargs="+", required=True)
+    p.add_argument("--credsets", nargs="*", default=[])
     p.add_argument("--filter_stats", required=True)
     p.add_argument("--ldsc_h2", required=True)
     p.add_argument("--has_vep", action="store_true", default=False)
     p.add_argument("--has_hyprcoloc", action="store_true", default=False)
     p.add_argument("--has_flames", action="store_true", default=False)
     p.add_argument("--templates_dir", required=True,
-                   help="Directory containing qc_report.qmd and results_report.qmd")
+                   help="Directory with the .qmd templates and the files they use")
     p.add_argument("--output_prefix", required=True)
     return p.parse_args()
 
@@ -70,7 +70,7 @@ def main():
 
     params = {
         "phenotype": args.phenotype,
-        "results_dir": str(Path(args.results_dir).resolve()),
+        "files_dir": str(Path(args.files_dir).resolve()),
         "locus_annotated": str(Path(args.locus_annotated).resolve()),
         "credsets": [str(Path(f).resolve()) for f in args.credsets],
         "filter_stats": str(Path(args.filter_stats).resolve()),
@@ -84,14 +84,16 @@ def main():
     with open(params_file, "w") as f:
         yaml.dump(params, f, default_flow_style=False)
 
-    templates_dir = Path(args.templates_dir)
+    # The templates also need their shared helpers, styles, and script
+    for f in Path(args.templates_dir).iterdir():
+        if f.is_file():
+            shutil.copy(f, f.name)
     prefix = args.output_prefix
 
     for template, outfile in [
         ("qc_report.qmd",      f"{prefix}.qc.html"),
         ("results_report.qmd", f"{prefix}.results.html"),
     ]:
-        shutil.copy(templates_dir / template, template)
         render(template, params_file, outfile)
 
 
