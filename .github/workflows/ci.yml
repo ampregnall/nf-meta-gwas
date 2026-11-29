@@ -40,6 +40,9 @@ jobs:
       - name: Parameter checks
         run: tests/stub/check_params.sh
 
+      - name: Samplesheet checks
+        run: tests/stub/check_samplesheet.sh
+
       - name: Stub test, all optional modules on
         run: tests/stub/check.sh
 
