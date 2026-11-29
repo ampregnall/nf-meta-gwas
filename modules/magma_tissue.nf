@@ -1,3 +1,10 @@
+nextflow.enable.types = true
+
+record Meta {
+    phenotype: String
+    population: String
+}
+
 process MAGMA_TISSUE {
     cpus 1
     container 'ghcr.io/ampregnall/nf-meta-gwas/magma:latest'
@@ -6,10 +13,10 @@ process MAGMA_TISSUE {
     errorStrategy { task.exitStatus in 137..140 ? 'retry' : 'finish' }
 
     input:
-        tuple val(meta), path(genes_raw)
+        tuple(meta: Meta, genes_raw: Path)
 
     output:
-        tuple val(meta), path("*.gsa.out"), emit: gsa_out
+        gsa_out: Tuple<Meta, Path> = tuple(meta, file("*.gsa.out"))
 
     script:
     def prefix = "${meta.phenotype}-${meta.population}-gtex"

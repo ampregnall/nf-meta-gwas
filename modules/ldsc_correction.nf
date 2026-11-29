@@ -1,3 +1,11 @@
+nextflow.enable.types = true
+
+record Meta {
+    phenotype: String
+    population: String
+    cohort: String
+}
+
 process LDSC_CORRECTION {
     cpus 1
     container 'ghcr.io/ampregnall/nf-meta-gwas/gwaslab:latest'
@@ -5,11 +13,11 @@ process LDSC_CORRECTION {
     maxRetries 4
     errorStrategy { task.exitStatus in 137..140 ? 'retry' : 'finish' }
     input:
-        tuple val(meta), path(sumstats)
+        tuple(meta: Meta, sumstats: Path)
     output:
-        tuple val(meta), path("*.sumstats.parquet"),          emit: sumstats_parquet
-        tuple val(meta), path("*.sumstats.processed.txt.gz"), emit: sumstats_txt
-        tuple val(meta), path("*.ldsc_h2.txt"),               emit: ldsc_h2
+        sumstats_parquet: Tuple<Meta, Path> = tuple(meta, file("*.sumstats.parquet"))
+        sumstats_txt: Tuple<Meta, Path> = tuple(meta, file("*.sumstats.processed.txt.gz"))
+        ldsc_h2: Tuple<Meta, Path> = tuple(meta, file("*.ldsc_h2.txt"))
     script:
     def prefix = "${meta.phenotype}-${meta.cohort}-${meta.population}"
     def ldsc = params.ldsc_reference[meta.population]

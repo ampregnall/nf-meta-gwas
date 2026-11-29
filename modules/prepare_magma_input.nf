@@ -1,13 +1,20 @@
+nextflow.enable.types = true
+
+record Meta {
+    phenotype: String
+    population: String
+}
+
 process PREPARE_MAGMA_INPUT {
     cpus 1
     container 'ghcr.io/ampregnall/nf-meta-gwas/magma:latest'
-    clusterOptions { "-R \"rusage[mem=8000]\"" }
+    clusterOptions "-R \"rusage[mem=8000]\""
 
     input:
-        tuple val(meta), path(sumstats)
+        tuple(meta: Meta, sumstats: Path)
 
     output:
-        tuple val(meta), path("*.magma-input.txt"), emit: magma_input
+        magma_input: Tuple<Meta, Path> = tuple(meta, file("*.magma-input.txt"))
 
     script:
     def prefix = "${meta.phenotype}-${meta.population}"

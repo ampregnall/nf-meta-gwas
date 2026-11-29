@@ -1,3 +1,13 @@
+nextflow.enable.types = true
+
+record Meta {
+    phenotype: String
+    type: String
+    population: String
+    cohort: String
+    col_overrides: String
+}
+
 process MUNGE_SUMSTATS {
     cpus 4
     container 'ghcr.io/ampregnall/nf-meta-gwas/gwaslab:latest'
@@ -6,11 +16,11 @@ process MUNGE_SUMSTATS {
     errorStrategy { task.exitStatus in 137..140 ? 'retry' : 'finish' }
 
     input:
-        tuple val(meta), path(sumstats)
+        tuple(meta: Meta, sumstats: Path)
 
     output:
-        tuple val(meta), path("*.sumstats.munged.txt.gz"), emit: sumstats_munged
-        tuple val(meta), path("*.filter_stats.txt"),       emit: filter_stats
+        sumstats_munged: Tuple<Meta, Path> = tuple(meta, file("*.sumstats.munged.txt.gz"))
+        filter_stats: Tuple<Meta, Path> = tuple(meta, file("*.filter_stats.txt"))
 
     script:
     def prefix = "${meta.phenotype}-${meta.cohort}-${meta.population}"
