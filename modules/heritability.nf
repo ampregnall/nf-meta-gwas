@@ -1,3 +1,10 @@
+nextflow.enable.types = true
+
+record Meta {
+    phenotype: String
+    population: String
+}
+
 process HERITABILITY {
     cpus 1
     container 'ghcr.io/ampregnall/nf-meta-gwas/gwaslab:latest'
@@ -6,10 +13,10 @@ process HERITABILITY {
     errorStrategy { task.exitStatus in 137..140 ? 'retry' : 'finish' }
 
     input:
-        tuple val(meta), path(sumstats)
+        tuple(meta: Meta, sumstats: Path)
 
     output:
-        tuple val(meta), path("*.ldsc_h2.txt")
+        tuple(meta, file("*.ldsc_h2.txt"))
 
     script:
     def prefix = "${meta.phenotype}-${meta.population}"

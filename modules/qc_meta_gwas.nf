@@ -1,19 +1,31 @@
+nextflow.enable.types = true
+
+// Two records, so that QC_META_GWAS still needs a population
+record PhenotypeMeta {
+    phenotype: String
+}
+
+record Meta {
+    phenotype: String
+    population: String
+}
+
 process QC_CREDSET_SIZES {
     cpus 1
     container 'ghcr.io/ampregnall/nf-meta-gwas/gwaslab:latest'
     clusterOptions "-R \"rusage[mem=4000]\""
 
     input:
-        tuple val(meta), path(credset_files)
+        tuple(meta: PhenotypeMeta, credset_files: List<Path>)
 
     output:
-        tuple val(meta), path("*.{png,pdf}")
+        tuple(meta, files("*.{png,pdf}"))
 
     script:
     def prefix = "${meta.phenotype}"
     """
     qc_meta_gwas.py \
-        --credsets ${credset_files} \
+        --credsets ${credset_files.join(' ')} \
         --phenotype ${meta.phenotype} \
         --output ${prefix}
     """
@@ -28,13 +40,13 @@ process QC_CREDSET_SIZES {
 process QC_META_GWAS {
     cpus 1
     container 'ghcr.io/ampregnall/nf-meta-gwas/gwaslab:latest'
-    clusterOptions { "-R \"rusage[mem=8000]\"" }
+    clusterOptions "-R \"rusage[mem=8000]\""
 
     input:
-        tuple val(meta), path(sumstats)
+        tuple(meta: Meta, sumstats: Path)
 
     output:
-        tuple val(meta), path("*.{png,pdf}")
+        tuple(meta, files("*.{png,pdf}"))
 
     script:
     def prefix = "${meta.phenotype}-${meta.population}-meta"
