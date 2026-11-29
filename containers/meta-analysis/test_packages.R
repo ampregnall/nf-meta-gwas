@@ -15,9 +15,15 @@ check_package <- function(pkg, load_fn = library) {
 }
 
 cat("=== Package load tests ===\n")
-pkgs <- c("tidyverse", "vroom", "dplyr", "glue", "logger", "argparse", "arrow", "box", "hyprcoloc")
+pkgs <- c("tidyverse", "vroom", "dplyr", "glue", "logger", "argparse", "arrow", "box", "testthat", "hyprcoloc")
 results <- vapply(pkgs, check_package, logical(1))
 pass <- all(results)
+
+# The pinned version. Installing HyPrColoc used to replace it with a newer one.
+if (packageVersion("RcppEigen") != "0.3.3.9.3") {
+  cat(sprintf("  [FAIL] RcppEigen is %s, not 0.3.3.9.3\n", packageVersion("RcppEigen")))
+  pass <- FALSE
+}
 
 cat("\n=== Functional tests ===\n")
 
