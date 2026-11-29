@@ -1,3 +1,11 @@
+nextflow.enable.types = true
+
+// The script doesn't use meta, but main.nf reads these fields from the outputs
+record Meta {
+    phenotype: String
+    population: String
+}
+
 process FLAMES {
     cpus 1
     container 'ghcr.io/ampregnall/nf-meta-gwas/flames:latest'
@@ -6,17 +14,19 @@ process FLAMES {
     errorStrategy { task.exitStatus in 137..140 ? 'retry' : 'finish' }
 
     input:
-        tuple val(meta),
-              path(credsets_dir),
-              path(genomic_locus),
-              path(index_file),
-              path(pops_preds),
-              path(genes_out),
-              path(gsa_out)
+        tuple(
+            meta: Meta,
+            credsets_dir: Path,
+            genomic_locus: Path,
+            index_file: Path,
+            pops_preds: Path,
+            genes_out: Path,
+            gsa_out: Path
+        )
 
     output:
-        tuple val(meta), path("flames-annotate/"), emit: annotated
-        tuple val(meta), path("flames-scores/"),   emit: scores
+        annotated: Tuple<Meta, Path> = tuple(meta, file("flames-annotate/"))
+        scores: Tuple<Meta, Path> = tuple(meta, file("flames-scores/"))
 
     script:
     """
