@@ -49,7 +49,65 @@ def test_col_overrides_are_parsed(load_script):
                 "se": "stderr", "eaf": "freq"}
     assert parse(OVERRIDES) == expected
     assert parse(f" {OVERRIDES.replace(',', ' , ')} , N = n_total") == {**expected, "n": "n_total"}
+    assert parse(OVERRIDES + ",n_case=cases,n_con=controls,OR=odds") == {
+        **expected, "ncase": "cases", "ncontrol": "controls", "OR": "odds",
+    }
     assert parse("") == parse("  ") == parse(None) == {}
+
+
+def test_gwaslab_accepts_every_allowed_override(load_script, tmp_path):
+    import gwaslab as gl
+
+    munge = load_script("munge_sumstats")
+    path = tmp_path / "in.txt"
+    names = {key: f"my_{key}" for key in munge.ALLOWED_OVERRIDE_KEYS}
+    values = {"snpid": "1:100:A:G", "rsid": "rs1", "chrom": 1, "pos": 100, "ea": "G", "nea": "A",
+              "n": 900, "n_case": 300, "n_con": 600, "or": 1.5}
+    pd.DataFrame({name: [values.get(key, 0.5)] for key, name in names.items()}).to_csv(
+        path, sep="\t", index=False
+    )
+
+    # All together, then each optional key on its own, so one can't hide another
+    optional = sorted(munge.ALLOWED_OVERRIDE_KEYS - munge.REQUIRED_OVERRIDE_KEYS)
+    for keys in [optional, *[[key] for key in optional]]:
+        text = ",".join(f"{k}={names[k]}" for k in [*munge.REQUIRED_OVERRIDE_KEYS, *keys])
+        data = gl.Sumstats(str(path), verbose=False, **munge.parse_col_overrides(text)).data
+        for key, column in {"n": "N", "n_case": "N_CASE", "n_con": "N_CONTROL", "or": "OR"}.items():
+            assert (column in data.columns) == (key in keys), (keys, column)
+            if key in keys:
+                assert float(data[column].iloc[0]) == values[key]
+
+
+@pytest.mark.parametrize("trait_type, needed, other", [
+    ("binary", "N_CASE", "N"),
+    ("continuous", "N", "N_CASE"),
+])
+def test_a_missing_sample_size_column_is_an_error(load_script, trait_type, needed, other):
+    check = load_script("munge_sumstats").check_sample_size
+    check(["CHR", needed], trait_type)
+    with pytest.raises(ValueError, match=f"needs a {needed} column"):
+        check(["CHR", other], trait_type)
+
+
+def test_a_missing_sample_size_stops_the_script_before_harmonization(tmp_path):
+    import subprocess
+    import sys
+
+    from conftest import BIN
+
+    pd.DataFrame({"chr": [1], "bp": [100], "A1": ["G"], "A2": ["A"], "b": [0.1], "stderr": [0.01],
+                  "freq": [0.3], "N_CASE": [300]}).to_csv(tmp_path / "in.txt", sep="\t", index=False)
+    # The reference files don't exist, so reaching harmonization would give another error
+    args = {"input": "in.txt", "output": "out", "type": "binary", "mac": 50, "threads": 1,
+            "phenotype": "T", "cohort": "C", "population": "eur", "col_overrides": OVERRIDES}
+    args.update({name: "missing" for name in ("chain", "fasta", "dbsnp", "popvcf", "ldsc")})
+    result = subprocess.run(
+        [sys.executable, str(BIN / "munge_sumstats.py"), *[f"--{k}={v}" for k, v in args.items()]],
+        cwd=tmp_path, capture_output=True, text=True,
+    )
+    assert result.returncode != 0
+    assert "include n_case=<column name>" in result.stderr
+    assert "infer genome build" not in (result.stdout + result.stderr).lower()
 
 
 @pytest.mark.parametrize("text, message", [
