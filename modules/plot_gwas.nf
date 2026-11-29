@@ -1,3 +1,11 @@
+nextflow.enable.types = true
+
+record Meta {
+    phenotype: String
+    population: String
+    cohort: String?  // missing for meta-analysis results
+}
+
 process PLOT_GWAS {
     cpus 2
     container 'ghcr.io/ampregnall/nf-meta-gwas/gwaslab:latest'
@@ -6,13 +14,13 @@ process PLOT_GWAS {
     errorStrategy { task.exitStatus in 137..140 ? 'retry' : 'finish' }
 
     input:
-        tuple val(meta), path(sumstats)
+        tuple(meta: Meta, sumstats: Path)
 
     output:
-        tuple val(meta), path("*.manhattan.png"), emit: manhattan_png
-        tuple val(meta), path("*.manhattan.pdf"), emit: manhattan_pdf
-        tuple val(meta), path("*.qq.png"),        emit: qq_png
-        tuple val(meta), path("*.qq.pdf"),        emit: qq_pdf
+        manhattan_png: Tuple<Meta, Path> = tuple(meta, file("*.manhattan.png"))
+        manhattan_pdf: Tuple<Meta, Path> = tuple(meta, file("*.manhattan.pdf"))
+        qq_png: Tuple<Meta, Path> = tuple(meta, file("*.qq.png"))
+        qq_pdf: Tuple<Meta, Path> = tuple(meta, file("*.qq.pdf"))
 
     script:
     def prefix = meta.cohort

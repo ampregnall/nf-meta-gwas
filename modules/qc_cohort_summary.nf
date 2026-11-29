@@ -1,13 +1,19 @@
+nextflow.enable.types = true
+
+record Meta {
+    phenotype: String
+}
+
 process QC_COHORT_SUMMARY {
     cpus 1
     container 'ghcr.io/ampregnall/nf-meta-gwas/gwaslab:latest'
-    clusterOptions { "-R \"rusage[mem=8000]\"" }
+    clusterOptions "-R \"rusage[mem=8000]\""
 
     input:
-        tuple val(meta), path(filter_stats), path(ldsc_h2), path(qc_summaries)
+        tuple(meta: Meta, filter_stats: Path, ldsc_h2: Path, qc_summaries: List<Path>)
 
     output:
-        tuple val(meta), path("*.{png,pdf}")
+        tuple(meta, files("*.{png,pdf}"))
 
     script:
     def prefix = "${meta.phenotype}"
@@ -15,7 +21,7 @@ process QC_COHORT_SUMMARY {
     qc_cohort_summary.py \
         --filter_stats ${filter_stats} \
         --ldsc_h2      ${ldsc_h2} \
-        --qc_summaries ${qc_summaries} \
+        --qc_summaries ${qc_summaries.collect { f -> "${f}" }.join(' ')} \
         --output       ${prefix}
     """
 

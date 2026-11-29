@@ -1,3 +1,11 @@
+nextflow.enable.types = true
+
+record Meta {
+    phenotype: String
+    population: String
+    cohort: String
+}
+
 process QC_INPUT_GWAS {
     cpus 1
     container 'ghcr.io/ampregnall/nf-meta-gwas/gwaslab:latest'
@@ -6,11 +14,11 @@ process QC_INPUT_GWAS {
     errorStrategy { task.exitStatus in 137..140 ? 'retry' : 'finish' }
 
     input:
-        tuple val(meta), path(sumstats)
+        tuple(meta: Meta, sumstats: Path)
 
     output:
-        tuple val(meta), path("*.{png,pdf}"),       emit: qc_plots,   optional: true
-        tuple val(meta), path("*.qc-summary.tsv"),  emit: qc_summary
+        qc_plots: Tuple<Meta, Set<Path>> = tuple(meta, files("*.{png,pdf}", optional: true))
+        qc_summary: Tuple<Meta, Path> = tuple(meta, file("*.qc-summary.tsv"))
 
     script:
     def prefix = "${meta.phenotype}-${meta.cohort}-${meta.population}"

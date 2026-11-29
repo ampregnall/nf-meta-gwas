@@ -87,8 +87,11 @@ nextflow_process {
         }
         then {
             assert process.success
-            assert process.out.png.isEmpty()
-            assert process.out.pdf.isEmpty()
+            // A typed process always emits, so main.nf gets an empty list of plots
+            assert process.out.png.size() == 1
+            assert process.out.pdf.size() == 1
+            assert Result.names(process.out.png[0][1]) == []
+            assert Result.names(process.out.pdf[0][1]) == []
         }
     }
 }

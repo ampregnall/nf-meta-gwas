@@ -1,16 +1,22 @@
+nextflow.enable.types = true
+
+record Meta {
+    phenotype: String
+}
+
 process COLLECT_LDSC_RESULTS {
     cpus 1
 
     input:
-        tuple val(meta), path(ldsc_files)
+        tuple(meta: Meta, ldsc_files: List<Path>)
 
     output:
-        tuple val(meta), path("*.ldsc_h2.txt"), emit: ldsc_h2
+        ldsc_h2: Tuple<Meta, Path> = tuple(meta, file("*.ldsc_h2.txt"))
 
     script:
     def prefix = "${meta.phenotype}"
     """
-    awk 'NR==1 || FNR>1' ${ldsc_files} > ${prefix}.ldsc_h2.txt
+    awk 'NR==1 || FNR>1' ${ldsc_files.collect { f -> "${f}" }.join(' ')} > ${prefix}.ldsc_h2.txt
     """
 
     stub:

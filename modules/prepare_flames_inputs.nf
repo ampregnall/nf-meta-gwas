@@ -1,17 +1,25 @@
+nextflow.enable.types = true
+
+record Meta {
+    phenotype: String
+    population: String
+}
+
 process PREPARE_FLAMES_INPUTS {
     cpus 1
     container 'ghcr.io/ampregnall/nf-meta-gwas/meta-analysis:latest'
-    clusterOptions { "-R \"rusage[mem=8000]\"" }
+    clusterOptions "-R \"rusage[mem=8000]\""
 
     input:
-        tuple val(meta), path(credset)
+        tuple(meta: Meta, credset: Path)
 
     output:
-        tuple val(meta),
-              path("credsets/"),
-              path("*.genomic-locus.txt"),
-              path("*.index.txt"),
-              emit: flames_inputs
+        flames_inputs: Tuple<Meta, Path, Path, Path> = tuple(
+            meta,
+            file("credsets/"),
+            file("*.genomic-locus.txt"),
+            file("*.index.txt")
+        )
 
     script:
     def prefix = "${meta.phenotype}-${meta.population}"

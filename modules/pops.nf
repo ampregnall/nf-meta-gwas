@@ -1,3 +1,10 @@
+nextflow.enable.types = true
+
+record Meta {
+    phenotype: String
+    population: String
+}
+
 process POPS {
     cpus 1
     container 'ghcr.io/ampregnall/nf-meta-gwas/pops:latest'
@@ -6,10 +13,10 @@ process POPS {
     errorStrategy { task.exitStatus in 137..140 ? 'retry' : 'finish' }
 
     input:
-        tuple val(meta), path(genes_raw), path(genes_out)
+        tuple(meta: Meta, genes_raw: Path, genes_out: Path)
 
     output:
-        tuple val(meta), path("*.preds"), emit: pops_preds
+        pops_preds: Tuple<Meta, Path> = tuple(meta, file("*.preds"))
 
     script:
     // PoPS expects the MAGMA prefix (basename without .genes.raw extension)
