@@ -33,7 +33,10 @@ jobs:
           version: '26.10.7'
 
       - name: Lint
-        run: nextflow lint main.nf modules nextflow.config
+        run: nextflow lint main.nf modules nextflow.config conf/voltron.config
+
+      - name: Parameter checks
+        run: tests/stub/check_params.sh
 
       - name: Stub test, all optional modules on
         run: tests/stub/check.sh

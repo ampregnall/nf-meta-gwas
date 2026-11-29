@@ -1,4 +1,4 @@
-include { samplesheetToList } from "plugin/nf-schema"
+include { paramsHelp; samplesheetToList; validateParameters } from 'plugin/nf-schema'
 include { MUNGE_SUMSTATS } from './modules/munge_sumstats.nf'
 include { LDSC_CORRECTION } from './modules/ldsc_correction.nf'
 include { COLLECT_LDSC_RESULTS } from './modules/collect_ldsc.nf'
@@ -31,10 +31,80 @@ include { LOCUS_PLOT                   } from './modules/locus_plot.nf'
 include { ANNOTATE_LOCI               } from './modules/annotate_loci.nf'
 include { RENDER_REPORT               } from './modules/render_report.nf'
 
+// Optional types let --help run without other parameters. nextflow_schema.json
+// sets which parameters are required, and validateParameters() checks them.
+params {
+    // Input and output
+    input: String?
+    raw_dir: String = 'data/raw'
+    output: String = 'results'
+    mac: Integer = 50
+
+    // Reference files
+    fasta: String?
+    dbsnp: String?
+    chain: String?
+    gtf: String?
+    population_vcf: Map<String, String> = [:]
+    ldsc_reference: Map<String, String> = [:]
+    ldcts: String?
+    ldcts_weights: String?
+    ldbaseline: String?
+
+    // MAGMA and PoPS: run when magma_bfile is set
+    magma_bfile: String?
+    magma_gene_annot: String?
+    magma_gtex_covar: String?
+    pops_gene_annot: String?
+    pops_feature_prefix: String?
+    pops_num_feature_chunks: Integer = 116
+    pops_control_features: String?
+
+    // FLAMES: runs when flames_annotation_data is set; also needs MAGMA and PoPS
+    flames_annotation_data: String?
+    flameschain: String?
+
+    // HyPrColoc: runs when eqtl_catalog_path is set
+    eqtl_catalog_path: String?
+
+    // VEP: runs when vep_cache is set
+    vep_cache: String?
+
+    // Other
+    help: String?  // --help, or --help <parameter> for one parameter
+    helpFull: Boolean = false
+    showHidden: Boolean = false
+    validate_params: Boolean = true
+}
+
 workflow {
+    if (params.helpFull || (params.help && params.help != 'false')) {
+        log.info paramsHelp(
+            parameter: params.help in [null, 'true', 'false'] ? null : params.help,
+            command: 'nextflow run main.nf -profile <profile> --input <samplesheet.csv>',
+            fullHelp: params.helpFull,
+            showHidden: params.showHidden
+        )
+        exit(0)
+    }
+    if (params.validate_params) {
+        validateParameters()
+    }
+
     def ch_flames = null
 
-    ch_input = channel.fromList(samplesheetToList(params.input, "assets/schema_input.json"))
+    def samples = samplesheetToList(params.input, "${projectDir}/assets/schema_input.json")
+
+    // Harmonization and LDSC need references for each population in the samplesheet
+    def populations = samples.collect { row -> row[2] }.unique().sort()
+    [population_vcf: params.population_vcf, ldsc_reference: params.ldsc_reference].each { name, refs ->
+        def missing = populations.findAll { pop -> !refs[pop] }
+        if (missing) {
+            error "The samplesheet includes populations with no --${name} value: ${missing.join(', ')}"
+        }
+    }
+
+    ch_input = channel.fromList(samples)
 
     ch_sumstats = ch_input.map { phenotype, trait_type, population, cohort, col_overrides ->
             def input_file = file("${params.raw_dir}/${phenotype}/${cohort}-${phenotype}-${population}.sumstats.txt.gz")

@@ -114,11 +114,6 @@ Container images are pulled automatically from the GitHub Container Registry (`g
 git clone https://github.com/ampregnall/nf-meta-gwas.git
 cd nf-meta-gwas
 
-# Run on a local machine (small test)
-nextflow run main.nf \
-  --input assets/test_samplesheet.csv \
-  -profile standard
-
 # Run on the Voltron HPC cluster
 nextflow run main.nf \
   --input assets/samplesheet.csv \
@@ -191,7 +186,9 @@ Files are expected in the **gwaslab** input format (tab-delimited, gzip-compress
 
 ### Reference files
 
-The following reference files are configured in `nextflow.config`. Voltron HPC paths are pre-filled where available. MAGMA, PoPS, and FLAMES params default to `null` — these analyses are **opt-in**: set a param to a non-null path to enable it, leave it `null` to skip. Harmonisation, meta-analysis, and fine-mapping reference files are required for all runs.
+Set these in a profile or params file, or on the command line. `-profile voltron` sets them all in `conf/voltron.config`, and turns on MAGMA, PoPS, FLAMES, and VEP. For another system, copy that file, change its paths and executor settings, and add it as a profile in `nextflow.config`.
+
+Every population in the samplesheet needs a `population_vcf` and an `ldsc_reference` value.
 
 | Parameter | Description |
 |-----------|-------------|
@@ -212,23 +209,48 @@ The following reference files are configured in `nextflow.config`. Voltron HPC p
 | `params.pops_num_feature_chunks` | Number of PoPS feature chunks (default: `116`) |
 | `params.pops_control_features` | PoPS control features file |
 | `params.flames_annotation_data` | FLAMES annotation data directory |
+| `params.flameschain` | LiftOver chain file (hg38 → hg19) for FLAMES |
+| `params.eqtl_catalog_path` | Folder of eQTL `.parquet` files for HyPrColoc |
+| `params.vep_cache` | VEP cache folder; its version must match the VEP container |
 
 ---
 
 ## Parameters
 
+Parameters are declared in `main.nf` and described in `nextflow_schema.json`. To list them:
+
+```bash
+nextflow run main.nf --help            # main parameters
+nextflow run main.nf --helpFull        # also population-specific parameters
+nextflow run main.nf --help magma_bfile  # one parameter
+```
+
+The pipeline checks parameters before it starts any tasks. It stops if a parameter name is mistyped on the command line or in a params file, a value has the wrong type, or a required value or file is missing. If the machine that launches Nextflow can't see the reference files, turn off the schema checks with `--validate_params false`.
+
+Optional analyses run when their main parameter is set:
+
+| Analysis | Main parameter | Also required |
+|----------|----------------|---------------|
+| MAGMA and PoPS | `magma_bfile` | The other `magma_*` parameters, `pops_gene_annot`, `pops_feature_prefix`, and `pops_control_features` |
+| FLAMES | `flames_annotation_data` | `flameschain`, MAGMA, and PoPS |
+| HyPrColoc | `eqtl_catalog_path` | – |
+| VEP | `vep_cache` | – |
+
+To turn off an analysis that a profile turns on, set its main parameter to `null` in a JSON params file, such as `{"vep_cache": null}`, and pass the file with `-params-file`. If you turn off MAGMA and PoPS, turn off FLAMES too.
+
 | Parameter | Default | Description |
 |-----------|---------|-------------|
 | `--input` | `null` | Path to samplesheet CSV (required) |
-| `--output` | `results` | Output directory |
+| `--output` | `results` | Not used yet (#20) |
+| `--raw_dir` | `data/raw` | Folder with the input summary statistics |
 | `--mac` | `50` | Minimum minor allele count filter |
-| `--fasta` | see config | GRCh38 reference FASTA |
-| `--dbsnp` | see config | dbSNP VCF |
-| `--chain` | see config | LiftOver chain file |
-| `--gtf` | see config | Ensembl GTF file |
-| `--ldcts` | see config | Cell-type LD scores for LDSC-CTS |
-| `--ldcts_weights` | see config | LD score weights for LDSC-CTS |
-| `--ldbaseline` | see config | Baseline LD score annotations for LDSC-CTS |
+| `--fasta` | `null` | GRCh38 reference FASTA |
+| `--dbsnp` | `null` | dbSNP VCF |
+| `--chain` | `null` | LiftOver chain file |
+| `--gtf` | `null` | Ensembl GTF file |
+| `--ldcts` | `null` | Cell-type LD scores for LDSC-CTS |
+| `--ldcts_weights` | `null` | LD score weights for LDSC-CTS |
+| `--ldbaseline` | `null` | Baseline LD score annotations for LDSC-CTS |
 | `--magma_bfile` | `null` | MAGMA LD reference bfile prefix |
 | `--magma_gene_annot` | `null` | MAGMA gene annotation file |
 | `--magma_gtex_covar` | `null` | GTEx v8 covariate matrix for MAGMA tissue analysis |
@@ -237,6 +259,10 @@ The following reference files are configured in `nextflow.config`. Voltron HPC p
 | `--pops_num_feature_chunks` | `116` | Number of PoPS feature chunks |
 | `--pops_control_features` | `null` | PoPS control features file |
 | `--flames_annotation_data` | `null` | FLAMES annotation data directory |
+| `--flameschain` | `null` | LiftOver chain file (hg38 → hg19) |
+| `--eqtl_catalog_path` | `null` | eQTL folder for HyPrColoc |
+| `--vep_cache` | `null` | VEP cache folder |
+| `--validate_params` | `true` | Check parameters at startup |
 
 ---
 
@@ -306,9 +332,9 @@ data/
 
 **`flames-scores/`** — final FLAMES XGBoost gene prioritisation scores per locus
 
-> **Note:** Heritability results are only produced for per-population meta-analysis results. The across-population (`all`) meta uses EUR LD panels by default; update `params.ldsc_reference.all` in `nextflow.config` as appropriate for your study.
+> **Note:** Heritability results are only produced for per-population meta-analysis results. The across-population (`all`) meta uses EUR LD panels by default; update `params.ldsc_reference.all` in your profile as appropriate for your study.
 
-> **Note — opt-in analyses:** MAGMA, PoPS, and FLAMES are opt-in and will only run when the required reference file params are non-null (see [Parameters](#parameters)). Set `params.magma_bfile` (and the other MAGMA/PoPS params) to enable MAGMA + PoPS. Set `params.flames_annotation_data` in addition to enable FLAMES. Providing MAGMA params but not `flames_annotation_data` runs MAGMA + PoPS only. Harmonisation, meta-analysis, and fine-mapping always run — this pipeline is purpose-built for meta-analysis and these core steps cannot be skipped.
+> **Note — optional analyses:** MAGMA, PoPS, FLAMES, HyPrColoc, and VEP only run when their main parameters are set (see [Parameters](#parameters)). The `voltron` profile turns on all of them except HyPrColoc.
 
 > **Note — GWS gating:** FLAMES additionally requires genome-wide significant loci; phenotype-population combinations without GWS hits are automatically skipped by the upstream ABF fine-mapping filter.
 
@@ -318,8 +344,9 @@ data/
 
 | Profile | Executor | Notes |
 |---------|----------|-------|
-| `standard` | local | For testing on a workstation |
-| `voltron` | LSF (`voltron_normal` queue) | HPC execution with Apptainer |
+| `standard` | local | Default profile. Has no reference files; set them yourself |
+| `test` | local | Stub runs only (`-stub`). Uses placeholder files and publishes nothing |
+| `voltron` | LSF (`voltron_normal` queue) | HPC execution with Apptainer. Settings and reference files are in `conf/voltron.config` |
 
 ---
 

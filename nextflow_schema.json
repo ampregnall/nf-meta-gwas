@@ -1,0 +1,304 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "https://raw.githubusercontent.com/ampregnall/nf-meta-gwas/main/nextflow_schema.json",
+    "title": "nf-meta-gwas parameters",
+    "description": "GWAS meta-analysis and downstream analyses",
+    "type": "object",
+    "$defs": {
+        "input_options": {
+            "title": "Input and output",
+            "type": "object",
+            "properties": {
+                "input": {
+                    "type": "string",
+                    "format": "file-path",
+                    "exists": true,
+                    "schema": "assets/schema_input.json",
+                    "mimetype": "text/csv",
+                    "description": "Samplesheet CSV: phenotype, trait_type, population, cohort, and optional col_overrides."
+                },
+                "raw_dir": {
+                    "type": "string",
+                    "description": "Input folder. Files must be named <raw_dir>/<phenotype>/<cohort>-<phenotype>-<population>.sumstats.txt.gz.",
+                    "default": "data/raw"
+                },
+                "mac": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "default": 50,
+                    "description": "Keep variants with a minor allele count above this value."
+                },
+                "output": {
+                    "type": "string",
+                    "description": "Not used yet (see issue #20).",
+                    "default": "results",
+                    "hidden": true
+                }
+            },
+            "required": [
+                "input"
+            ]
+        },
+        "reference_options": {
+            "title": "Reference files",
+            "type": "object",
+            "properties": {
+                "fasta": {
+                    "type": "string",
+                    "format": "file-path",
+                    "exists": true,
+                    "description": "GRCh38 genome FASTA."
+                },
+                "dbsnp": {
+                    "type": "string",
+                    "format": "file-path",
+                    "exists": true,
+                    "description": "dbSNP VCF for assigning rsIDs."
+                },
+                "chain": {
+                    "type": "string",
+                    "format": "file-path",
+                    "exists": true,
+                    "description": "hg19 to hg38 liftover chain."
+                },
+                "gtf": {
+                    "type": "string",
+                    "format": "file-path",
+                    "exists": true,
+                    "description": "Ensembl GRCh38 GTF."
+                },
+                "population_vcf": {
+                    "type": "object",
+                    "description": "Population VCFs, such as --population_vcf.eur <file>. Each population in the samplesheet needs one.",
+                    "properties": {
+                        "eur": {
+                            "type": "string",
+                            "format": "file-path",
+                            "exists": true,
+                            "description": "EUR VCF."
+                        },
+                        "afr": {
+                            "type": "string",
+                            "format": "file-path",
+                            "exists": true,
+                            "description": "AFR VCF."
+                        },
+                        "amr": {
+                            "type": "string",
+                            "format": "file-path",
+                            "exists": true,
+                            "description": "AMR VCF."
+                        },
+                        "eas": {
+                            "type": "string",
+                            "format": "file-path",
+                            "exists": true,
+                            "description": "EAS VCF."
+                        },
+                        "csa": {
+                            "type": "string",
+                            "format": "file-path",
+                            "exists": true,
+                            "description": "CSA VCF."
+                        },
+                        "mid": {
+                            "type": "string",
+                            "format": "file-path",
+                            "exists": true,
+                            "description": "MID VCF."
+                        }
+                    },
+                    "minProperties": 1
+                },
+                "ldsc_reference": {
+                    "type": "object",
+                    "description": "LD score prefixes, such as --ldsc_reference.eur <prefix>. Each population in the samplesheet needs one.",
+                    "properties": {
+                        "eur": {
+                            "type": "string",
+                            "description": "EUR LD score prefix."
+                        },
+                        "afr": {
+                            "type": "string",
+                            "description": "AFR LD score prefix."
+                        },
+                        "amr": {
+                            "type": "string",
+                            "description": "AMR LD score prefix."
+                        },
+                        "eas": {
+                            "type": "string",
+                            "description": "EAS LD score prefix."
+                        },
+                        "csa": {
+                            "type": "string",
+                            "description": "CSA LD score prefix."
+                        },
+                        "mid": {
+                            "type": "string",
+                            "description": "MID LD score prefix."
+                        },
+                        "all": {
+                            "type": "string",
+                            "description": "ALL LD score prefix."
+                        }
+                    },
+                    "minProperties": 1
+                },
+                "ldcts": {
+                    "type": "string",
+                    "format": "file-path",
+                    "exists": true,
+                    "description": "LDSC-CTS .ldcts file."
+                },
+                "ldcts_weights": {
+                    "type": "string",
+                    "description": "LDSC regression weight prefix."
+                },
+                "ldbaseline": {
+                    "type": "string",
+                    "description": "LDSC baseline model prefix."
+                }
+            },
+            "required": [
+                "fasta",
+                "dbsnp",
+                "chain",
+                "gtf",
+                "population_vcf",
+                "ldsc_reference",
+                "ldcts",
+                "ldcts_weights",
+                "ldbaseline"
+            ]
+        },
+        "magma_pops_options": {
+            "title": "MAGMA and PoPS (optional)",
+            "type": "object",
+            "description": "These run when magma_bfile is set. Every option in this group is then required.",
+            "properties": {
+                "magma_bfile": {
+                    "type": "string",
+                    "description": "PLINK file prefix for the LD reference. Turns on MAGMA and PoPS."
+                },
+                "magma_gene_annot": {
+                    "type": "string",
+                    "format": "file-path",
+                    "exists": true,
+                    "description": "MAGMA gene annotation file."
+                },
+                "magma_gtex_covar": {
+                    "type": "string",
+                    "format": "file-path",
+                    "exists": true,
+                    "description": "GTEx tissue expression file."
+                },
+                "pops_gene_annot": {
+                    "type": "string",
+                    "format": "file-path",
+                    "exists": true,
+                    "description": "PoPS gene annotation file."
+                },
+                "pops_feature_prefix": {
+                    "type": "string",
+                    "description": "PoPS feature file prefix."
+                },
+                "pops_num_feature_chunks": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "default": 116,
+                    "description": "Number of PoPS feature chunks."
+                },
+                "pops_control_features": {
+                    "type": "string",
+                    "format": "file-path",
+                    "exists": true,
+                    "description": "PoPS control features file."
+                }
+            },
+            "dependentRequired": {
+                "magma_bfile": [
+                    "magma_gene_annot",
+                    "magma_gtex_covar",
+                    "pops_gene_annot",
+                    "pops_feature_prefix",
+                    "pops_control_features"
+                ]
+            }
+        },
+        "flames_options": {
+            "title": "FLAMES (optional)",
+            "type": "object",
+            "description": "Runs when flames_annotation_data is set. Also needs MAGMA and PoPS.",
+            "properties": {
+                "flames_annotation_data": {
+                    "type": "string",
+                    "format": "directory-path",
+                    "exists": true,
+                    "description": "FLAMES annotation folder. Turns on FLAMES."
+                },
+                "flameschain": {
+                    "type": "string",
+                    "format": "file-path",
+                    "exists": true,
+                    "description": "hg38 to hg19 liftover chain."
+                }
+            }
+        },
+        "annotation_options": {
+            "title": "Colocalization and VEP (optional)",
+            "type": "object",
+            "properties": {
+                "eqtl_catalog_path": {
+                    "type": "string",
+                    "format": "directory-path",
+                    "exists": true,
+                    "description": "Folder of eQTL .parquet files. Turns on HyPrColoc."
+                },
+                "vep_cache": {
+                    "type": "string",
+                    "format": "directory-path",
+                    "exists": true,
+                    "description": "VEP cache folder. Its version must match the VEP container. Turns on VEP."
+                }
+            }
+        },
+        "generic_options": {
+            "title": "Other",
+            "type": "object",
+            "properties": {
+                "validate_params": {
+                    "type": "boolean",
+                    "default": true,
+                    "description": "Check parameters at startup. Turn this off if the launch host cannot see the reference files."
+                }
+            }
+        }
+    },
+    "allOf": [
+        {
+            "$ref": "#/$defs/input_options"
+        },
+        {
+            "$ref": "#/$defs/reference_options"
+        },
+        {
+            "$ref": "#/$defs/magma_pops_options"
+        },
+        {
+            "$ref": "#/$defs/flames_options"
+        },
+        {
+            "$ref": "#/$defs/annotation_options"
+        },
+        {
+            "$ref": "#/$defs/generic_options"
+        }
+    ],
+    "dependentRequired": {
+        "flames_annotation_data": [
+            "magma_bfile",
+            "flameschain"
+        ]
+    }
+}
