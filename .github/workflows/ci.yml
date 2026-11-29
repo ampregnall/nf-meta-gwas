@@ -120,7 +120,7 @@ jobs:
   module-tests:
     name: Module tests
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 75
     env:
       NFT_VERSION: '0.9.5'
       NFT_SHA256: b7679eb90cdc9642bfa89e9634db02ce6e699de53ad35ef0e2f4847634fc1641
@@ -131,6 +131,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 0  # get_image.sh compares with main
 
       - name: Set up Nextflow
         uses: nf-core/setup-nextflow@c66f1bfa2dc817ae23f4b34eaa26fa5f1453ca71  # v3.1.0
@@ -147,11 +148,11 @@ jobs:
           tar -xzf nf-test.tar.gz
           echo "$RUNNER_TEMP/nf-test" >> "$GITHUB_PATH"
 
-      # Pull the images first, so a slow download doesn't look like a slow test
-      - name: Pull images
+      # Get the images first, so a slow download doesn't look like a slow test
+      - name: Get the images
         run: |
           for image in gwaslab meta-analysis magma; do
-            docker pull --quiet "ghcr.io/ampregnall/nf-meta-gwas/${image}:latest"
+            tests/containers/get_image.sh "$image"
           done
 
       - name: Module tests
