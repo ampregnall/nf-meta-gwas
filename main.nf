@@ -104,13 +104,37 @@ workflow {
         }
     }
 
-    ch_input = channel.fromList(samples)
+    // Check every file before any task starts. nf-schema returns the values in the
+    // order of schema_input.json, not the CSV, so keep these names in that order.
+    // The path isn't in meta because that would change every task's cache key.
+    def inputs = samples.withIndex(1).collect { row, entry ->
+        def (phenotype, trait_type, population, cohort, col_overrides, sumstats) = row
+        def input_file = sumstats ?: file("${params.raw_dir}/${phenotype}/${cohort}-${phenotype}-${population}.sumstats.txt.gz")
+        if (!input_file.exists()) error "Input file not found: ${input_file} (samplesheet entry ${entry})"
+        [record(phenotype: phenotype, type: trait_type, population: population, cohort: cohort, col_overrides: col_overrides ?: ""), input_file, sumstats as boolean]
+    }
 
-    ch_sumstats = ch_input.map { phenotype, trait_type, population, cohort, col_overrides ->
-            def input_file = file("${params.raw_dir}/${phenotype}/${cohort}-${phenotype}-${population}.sumstats.txt.gz")
-            if (!input_file.exists()) error "Input file not found: ${input_file}"
-            [record(phenotype: phenotype, type: trait_type, population: population, cohort: cohort, col_overrides: col_overrides ?: ""), input_file]
+    // Different col_overrides can read different results from one file. With the
+    // same ones, the meta-analysis would count the same data twice. Two phenotypes
+    // may share data on purpose, such as when one leaves out a cohort, so only warn.
+    // Symlinks are resolved, so skip groups that don't use the sumstats column:
+    // samplesheets from before it was added must keep working.
+    inputs
+        .groupBy { meta, input_file, _from_column ->
+            def uri = input_file.toUriString()
+            [uri.startsWith('/') ? input_file.toRealPath().toString() : uri, meta.col_overrides]
         }
+        .findAll { _key, rows -> rows.size() > 1 && rows.any { _meta, _file, from_column -> from_column } }
+        .each { key, rows ->
+            def phenotypes = rows.collect { meta, _file, _from_column -> meta.phenotype }
+            def names = rows.collect { meta, _file, _from_column -> "${meta.phenotype}/${meta.cohort}/${meta.population}" }.join(', ')
+            if (phenotypes.toUnique().size() < phenotypes.size()) {
+                error "The same sumstats file is used more than once for a phenotype: ${key[0]} (phenotype/cohort/population: ${names})"
+            }
+            log.warn "The same sumstats file is used for more than one phenotype: ${key[0]} (phenotype/cohort/population: ${names})"
+        }
+
+    ch_sumstats = channel.fromList(inputs.collect { meta, input_file, _from_column -> [meta, input_file] })
 
     ch_sumstats_munged = MUNGE_SUMSTATS(ch_sumstats)
     ch_ldsc_out = LDSC_CORRECTION(ch_sumstats_munged.sumstats_munged)

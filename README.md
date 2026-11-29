@@ -132,7 +132,7 @@ nextflow run main.nf -stub -profile test
 nextflow run main.nf -stub -profile test -params-file tests/stub/core.json
 ```
 
-To also check that every phenotype gets its reports and nothing is published, run `tests/stub/check.sh`. To check where every result is published, run `tests/stub/check_outputs.sh`, which publishes stub files to a temporary folder. If you add, rename, or move an output on purpose, update `tests/stub/expected_outputs_*.txt`. CI runs lint, these checks, the parameter checks, and the tests below on every pull request.
+To also check that every phenotype gets its reports and nothing is published, run `tests/stub/check.sh`. To check where every result is published, run `tests/stub/check_outputs.sh`, which publishes stub files to a temporary folder. To check the samplesheet rules, and that each row uses the right file, run `tests/stub/check_samplesheet.sh`. If you add, rename, or move an output on purpose, update `tests/stub/expected_outputs_*.txt`. CI runs lint, these checks, the parameter checks, and the tests below on every pull request.
 
 The tests in `tests/R` and `tests/python` check the calculations, using made-up data with known answers. CI runs them in the production containers. To run them yourself, you need the same packages:
 
@@ -160,24 +160,39 @@ Pass the samplesheet path with `--input`. The file must be a comma-separated CSV
 | `trait_type` | string | `binary` or `continuous` |
 | `population` | string | Population code — one of `eur`, `afr`, `amr`, `eas`, `csa`, `mid` |
 | `cohort` | string | Cohort identifier (e.g. `ukbb`) |
+| `col_overrides` | string | Optional. Column names, if the file doesn't use gwaslab's. Put the value in quotes |
+| `sumstats` | path | Optional. Path to the summary statistics file. If empty, the pipeline looks in `raw_dir` |
 
-Example:
+Columns can be in any order. Each combination of phenotype, cohort, and population can only be listed once.
+
+Example, where the second row uses a file in `raw_dir`:
 
 ```csv
-phenotype,trait_type,population,cohort
-inguinal_hernia,binary,eur,ukbb
-inguinal_hernia,binary,afr,ukbb
+phenotype,trait_type,population,cohort,sumstats
+inguinal_hernia,binary,eur,ukbb,/project/gwas/ukbb_hernia_eur.tsv.gz
+inguinal_hernia,binary,afr,ukbb,
 ```
 
 ### Raw summary statistics
 
-Raw sumstats files must be placed at:
+If `sumstats` is empty, the file must be at:
 
 ```
-data/raw/{phenotype}/{cohort}-{phenotype}-{population}.sumstats.txt.gz
+{raw_dir}/{phenotype}/{cohort}-{phenotype}-{population}.sumstats.txt.gz
 ```
 
-Files are expected in the **gwaslab** input format (tab-delimited, gzip-compressed). Required columns depend on trait type:
+Rules for `sumstats`:
+
+- **Relative paths start from the folder where you run `nextflow`**, not the samplesheet's folder.
+- The file must exist. The pipeline checks every file before starting any tasks.
+- The file must be **tab-separated** and end in `.txt`, `.tsv`, `.txt.gz`, or `.tsv.gz`. CSV doesn't work, even if you rename the file. Only compressed files can end in `.gz`.
+- The path can't have spaces, backslashes, or the wildcards `* ? { } [ ]`. The file name must start with a letter, number, or `_`, and can only use letters, numbers, and `. _ + = -`.
+- The file name can't contain `vcf.gz`, or end in `.sumstats.munged.txt.gz` or `.filter_stats.txt`. A file with the same name as a pipeline output could be overwritten.
+- For remote paths, such as `https://` or `s3://`, Nextflow checks that the file exists and copies it to the work folder. You may need to set up plugins and credentials. `s3://`, `gs://`, and `az://` paths haven't been tested.
+
+Rows that share a file must use different `col_overrides`, such as for a file with results for several traits. If they don't, the run stops if the rows are for the same phenotype, because the meta-analysis would count the data twice. For different phenotypes, it only shows a warning. This check needs at least one of the rows to use `sumstats`. It follows symlinks, but can't find copies of a file.
+
+Files must use the **gwaslab** column names below, or set `col_overrides`. Required columns depend on trait type:
 
 | Column | Description |
 |--------|-------------|
@@ -251,7 +266,7 @@ To turn off an analysis that a profile turns on, set its main parameter to `null
 | Parameter | Default | Description |
 |-----------|---------|-------------|
 | `--input` | `null` | Path to samplesheet CSV (required) |
-| `--raw_dir` | `data/raw` | Folder with the input summary statistics |
+| `--raw_dir` | `data/raw` | Folder with the summary statistics for samplesheet rows with no `sumstats` path |
 | `--mac` | `50` | Minimum minor allele count filter |
 | `--fasta` | `null` | GRCh38 reference FASTA |
 | `--dbsnp` | `null` | dbSNP VCF |
