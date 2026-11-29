@@ -12,7 +12,6 @@ record Meta {
 
 process QC_CREDSET_SIZES {
     cpus 1
-    container 'ghcr.io/ampregnall/nf-meta-gwas/gwaslab:latest'
     clusterOptions "-R \"rusage[mem=4000]\""
 
     input:
@@ -39,7 +38,6 @@ process QC_CREDSET_SIZES {
 
 process QC_META_GWAS {
     cpus 1
-    container 'ghcr.io/ampregnall/nf-meta-gwas/gwaslab:latest'
     clusterOptions "-R \"rusage[mem=8000]\""
 
     input:

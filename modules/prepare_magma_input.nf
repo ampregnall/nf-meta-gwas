@@ -7,7 +7,6 @@ record Meta {
 
 process PREPARE_MAGMA_INPUT {
     cpus 1
-    container 'ghcr.io/ampregnall/nf-meta-gwas/magma:latest'
     clusterOptions "-R \"rusage[mem=8000]\""
 
     input:
