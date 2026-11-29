@@ -34,7 +34,7 @@ include { RENDER_REPORT               } from './modules/render_report.nf'
 workflow {
     def ch_flames = null
 
-    ch_input = Channel.fromList(samplesheetToList(params.input, "assets/schema_input.json"))
+    ch_input = channel.fromList(samplesheetToList(params.input, "assets/schema_input.json"))
 
     ch_sumstats = ch_input.map { phenotype, trait_type, population, cohort, col_overrides ->
             def input_file = file("data/raw/${phenotype}/${cohort}-${phenotype}-${population}.sumstats.txt.gz")
@@ -61,7 +61,7 @@ workflow {
 
     ch_ldsc_corrected = ch_ldsc_out.sumstats_parquet
 
-    ch_chroms = Channel.of(1..22)
+    ch_chroms = channel.of(1..22)
 
     ch_across_populations = ch_ldsc_corrected
         .map { meta, sumstats ->
@@ -101,13 +101,13 @@ workflow {
 
     LOCUS_PLOT(
         ch_locus_summary.locus_summary
-            .filter { meta, locus -> locus.countLines() > 1 }
+            .filter { _meta, locus -> locus.countLines() > 1 }
             .join(ch_all_meta_by_phenotype, by: 0)
     )
 
     // Heritability estimation on per-population meta results only (ldsc_reference is per-population)
     HERITABILITY(
-        ch_collected_meta.sumstats.filter { it[0].population != "all" }
+        ch_collected_meta.sumstats.filter { meta, _f -> meta.population != "all" }
     )
 
     // ABF fine-mapping: join collected meta sumstats with lead variants
@@ -115,7 +115,7 @@ workflow {
     ch_abf = ABF_FINEMAPPING(
         ch_collected_meta.sumstats
             .join(ch_lead.lead_variants, by: 0)
-            .filter { meta, sumstats, leads -> leads.countLines() > 1 }
+            .filter { _meta, _sumstats, leads -> leads.countLines() > 1 }
     )
 
     // Tissue and cell type enrichment on all meta-analysis results
@@ -208,15 +208,15 @@ workflow {
     // ---------------------------------------------------------------------------
 
     if (params.eqtl_catalog_path) {
-        ch_eqtl_files = Channel.fromPath("${params.eqtl_catalog_path}/*.parquet")
+        ch_eqtl_files = channel.fromPath("${params.eqtl_catalog_path}/*.parquet")
 
         ch_for_coloc = ch_collected_meta.sumstats
-            .filter  { it[0].population == "all" }
+            .filter  { meta, _f -> meta.population == "all" }
             .join(
-                ch_lead.lead_variants.filter { it[0].population == "all" },
+                ch_lead.lead_variants.filter { meta, _f -> meta.population == "all" },
                 by: 0
             )
-            .filter { meta, sumstats, leads -> leads.countLines() > 1 }
+            .filter { _meta, _sumstats, leads -> leads.countLines() > 1 }
             .combine(ch_eqtl_files)
 
         ch_hyprcoloc = HYPRCOLOC(ch_for_coloc)
