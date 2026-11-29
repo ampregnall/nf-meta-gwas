@@ -1,3 +1,11 @@
+nextflow.enable.types = true
+
+record Meta {
+    phenotype: String
+    population: String
+    type: String
+}
+
 process META_ANALYZE {
     cpus 1
     container 'ghcr.io/ampregnall/nf-meta-gwas/meta-analysis:latest'
@@ -6,10 +14,10 @@ process META_ANALYZE {
     errorStrategy { task.exitStatus in 137..140 ? 'retry' : 'finish' }
     
     input:
-        tuple val(meta), path(sumstats), val(chrom)
+        tuple(meta: Meta, sumstats: List<Path>, chrom: Integer)
 
     output:
-        tuple val(meta), path("*.txt")
+        tuple(meta, file("*.txt"))
 
     script:
     def prefix = "${meta.phenotype}-${meta.population}"

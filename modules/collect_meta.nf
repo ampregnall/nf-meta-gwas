@@ -1,16 +1,23 @@
+nextflow.enable.types = true
+
+record Meta {
+    phenotype: String
+    population: String
+}
+
 process COLLECT_META_RESULTS {
     cpus 1
 
     input:
-        tuple val(meta), path(meta_files)
+        tuple(meta: Meta, meta_files: List<Path>)
 
     output:
-        tuple val(meta), path("*.txt.gz"), emit: sumstats
+        sumstats: Tuple<Meta, Path> = tuple(meta, file("*.txt.gz"))
 
     script:
     def prefix = "${meta.phenotype}-${meta.population}"
     """
-    sorted_files=\$(ls ${meta_files} | sort -V)
+    sorted_files=\$(ls ${meta_files.join(' ')} | sort -V)
     awk 'NR==1 || FNR>1' \${sorted_files} > ${prefix}.txt
     gzip ${prefix}.txt
     """
