@@ -1,10 +1,11 @@
 FROM python:3.8-slim
 
 LABEL maintainer="nf-meta-gwas"
-LABEL description="FLAMES gene prioritization environment, pinned to ampregnall/FLAMES@2008304"
+LABEL description="FLAMES gene prioritization environment, pinned to ampregnall/FLAMES@7fc943c"
 
+# Nextflow needs ps (procps) to collect task metrics
 RUN apt-get update && \
-    apt-get install -y --no-install-recommends git && \
+    apt-get install -y --no-install-recommends git procps && \
     git clone https://github.com/ampregnall/FLAMES.git /opt/flames && \
     cd /opt/flames && git checkout 7fc943c && \
     pip install --no-cache-dir \

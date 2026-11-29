@@ -17,3 +17,8 @@ ENV PATH="/opt/conda/bin:$PATH"
 RUN mkdir -p /tmp/gwaslab_cache
 
 RUN python -c "import gwaslab as gl; gl.download_ref('ensembl_hg38_gtf')"
+
+# The step above makes these folders as root. Other users need to write to them
+# too: gwaslab can't be imported if the Numba cache isn't writable.
+RUN mkdir -p /tmp/matplotlib /tmp/numba_cache && \
+    chmod -R a+rwX /tmp/matplotlib /tmp/numba_cache /tmp/gwaslab_cache

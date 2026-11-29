@@ -3,8 +3,9 @@ FROM python:3.8-slim
 LABEL maintainer="nf-meta-gwas"
 LABEL description="PoPS (Polygenic Priority Score) environment, pinned to FinucaneLab/pops@76eb86c"
 
+# Nextflow needs ps (procps) to collect task metrics
 RUN apt-get update && \
-    apt-get install -y --no-install-recommends git && \
+    apt-get install -y --no-install-recommends git procps && \
     git clone https://github.com/FinucaneLab/pops.git /opt/pops && \
     cd /opt/pops && git checkout 76eb86c && \
     pip install --no-cache-dir \
