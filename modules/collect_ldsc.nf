@@ -1,6 +1,5 @@
 process COLLECT_LDSC_RESULTS {
     cpus 1
-    publishDir { "${launchDir}/results/ldsc/${meta.phenotype}" }, mode: 'copy'
 
     input:
         tuple val(meta), path(ldsc_files)

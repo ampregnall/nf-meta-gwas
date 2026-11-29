@@ -5,11 +5,6 @@ process FLAMES {
     maxRetries 2
     errorStrategy { task.exitStatus in 137..140 ? 'retry' : 'finish' }
 
-    publishDir(
-        { "${launchDir}/results/flames/${meta.phenotype}/${meta.population}" },
-        mode: 'copy'
-    )
-
     input:
         tuple val(meta),
               path(credsets_dir),

@@ -5,12 +5,6 @@ process MUNGE_SUMSTATS {
     maxRetries 4
     errorStrategy { task.exitStatus in 137..140 ? 'retry' : 'finish' }
 
-    publishDir(
-        { "${launchDir}/results/daf/${meta.phenotype}" },
-        mode: 'copy',
-        pattern: "*.{pdf,png}"
-    )
-
     input:
         tuple val(meta), path(sumstats)
 

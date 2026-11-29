@@ -27,12 +27,6 @@
                     "minimum": 0,
                     "default": 50,
                     "description": "Keep variants with a minor allele count above this value."
-                },
-                "output": {
-                    "type": "string",
-                    "description": "Not used yet (see issue #20).",
-                    "default": "results",
-                    "hidden": true
                 }
             },
             "required": [

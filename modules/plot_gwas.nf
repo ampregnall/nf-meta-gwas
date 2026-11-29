@@ -5,17 +5,6 @@ process PLOT_GWAS {
     maxRetries 2
     errorStrategy { task.exitStatus in 137..140 ? 'retry' : 'finish' }
 
-    publishDir(
-        { "${launchDir}/results/plots/manhattan/${meta.phenotype}" },
-        mode: 'copy',
-        pattern: "*.manhattan.*"
-    )
-    publishDir(
-        { "${launchDir}/results/plots/qc/${meta.phenotype}" },
-        mode: 'copy',
-        pattern: "*.qq.*"
-    )
-
     input:
         tuple val(meta), path(sumstats)
 

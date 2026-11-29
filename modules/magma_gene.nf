@@ -5,11 +5,6 @@ process MAGMA_GENE {
     maxRetries 2
     errorStrategy { task.exitStatus in 137..140 ? 'retry' : 'finish' }
 
-    publishDir(
-        { "${launchDir}/results/magma/${meta.phenotype}" },
-        mode: 'copy'
-    )
-
     input:
         tuple val(meta), path(magma_input)
 

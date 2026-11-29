@@ -5,12 +5,6 @@ process QC_INPUT_GWAS {
     maxRetries 2
     errorStrategy { task.exitStatus in 137..140 ? 'retry' : 'finish' }
 
-    publishDir(
-        { "${launchDir}/results/plots/qc/${meta.phenotype}" },
-        mode: 'copy',
-        pattern: "*.{png,pdf}"
-    )
-
     input:
         tuple val(meta), path(sumstats)
 
