@@ -109,7 +109,7 @@ workflow {
     ch_sumstats = ch_input.map { phenotype, trait_type, population, cohort, col_overrides ->
             def input_file = file("${params.raw_dir}/${phenotype}/${cohort}-${phenotype}-${population}.sumstats.txt.gz")
             if (!input_file.exists()) error "Input file not found: ${input_file}"
-            [[phenotype: phenotype, type: trait_type, population: population, cohort: cohort, col_overrides: col_overrides ?: ""], input_file]
+            [record(phenotype: phenotype, type: trait_type, population: population, cohort: cohort, col_overrides: col_overrides ?: ""), input_file]
         }
 
     ch_sumstats_munged = MUNGE_SUMSTATS(ch_sumstats)
@@ -118,14 +118,14 @@ workflow {
     // Gather filter stats per phenotype and publish combined file
     ch_filter_stats_collected = COLLECT_FILTER_STATS(
         ch_sumstats_munged.filter_stats
-            .map { meta, txt -> tuple([phenotype: meta.phenotype], txt) }
+            .map { meta, txt -> tuple(record(phenotype: meta.phenotype), txt) }
             .groupTuple(by: 0)
     )
 
     // Gather LDSC h2 results per phenotype and publish combined file
     ch_ldsc_collected = COLLECT_LDSC_RESULTS(
         ch_ldsc_out.ldsc_h2
-            .map { meta, txt -> tuple([phenotype: meta.phenotype], txt) }
+            .map { meta, txt -> tuple(record(phenotype: meta.phenotype), txt) }
             .groupTuple(by: 0)
     )
 
@@ -135,14 +135,14 @@ workflow {
 
     ch_across_populations = ch_ldsc_corrected
         .map { meta, sumstats ->
-            tuple([phenotype: meta.phenotype, population: "all", type: meta.type], sumstats)
+            tuple(record(phenotype: meta.phenotype, population: "all", type: meta.type), sumstats)
         }
         .groupTuple(by: 0)
         .combine(ch_chroms)
 
     ch_within_populations = ch_ldsc_corrected
         .map { meta, sumstats ->
-            tuple([phenotype: meta.phenotype, population: meta.population, type: meta.type], sumstats)
+            tuple(record(phenotype: meta.phenotype, population: meta.population, type: meta.type), sumstats)
         }
         .groupTuple(by: 0)
         .combine(ch_chroms)
@@ -151,7 +151,7 @@ workflow {
     ch_collected_meta = COLLECT_META_RESULTS(
         ch_meta
             .map { meta, txt ->
-                tuple([phenotype: meta.phenotype, population: meta.population], txt)
+                tuple(record(phenotype: meta.phenotype, population: meta.population), txt)
             }
             .groupTuple(by: 0)
     )
@@ -160,13 +160,13 @@ workflow {
 
     // Aggregate lead variants across all populations per phenotype, cluster into loci, flag population-specific hits
     ch_locus_summary = ch_lead.lead_variants
-        .map { meta, txt -> tuple([phenotype: meta.phenotype], txt) }
+        .map { meta, txt -> tuple(record(phenotype: meta.phenotype), txt) }
         .groupTuple(by: 0)
         | COLLECT_LEAD_VARIANTS
 
     // Locus plots for all GWS loci — one stacked multi-population regional plot per locus
     ch_all_meta_by_phenotype = ch_collected_meta.sumstats
-        .map { meta, f -> [[phenotype: meta.phenotype], f] }
+        .map { meta, f -> [record(phenotype: meta.phenotype), f] }
         .groupTuple(by: 0)
 
     ch_locus_plots = LOCUS_PLOT(
@@ -206,7 +206,7 @@ workflow {
 
     // Join per-phenotype collected tables with grouped per-cohort summaries
     ch_qc_summaries_by_phenotype = ch_qc_input.qc_summary
-        .map { meta, tsv -> [[phenotype: meta.phenotype], tsv] }
+        .map { meta, tsv -> [record(phenotype: meta.phenotype), tsv] }
         .groupTuple(by: 0)
 
     ch_qc_cohort = QC_COHORT_SUMMARY(
@@ -221,7 +221,7 @@ workflow {
     // 99% credible set size distribution violin plot per phenotype
     ch_qc_credsets = QC_CREDSET_SIZES(
         ch_abf.credset
-            .map { meta, f -> [[phenotype: meta.phenotype], f] }
+            .map { meta, f -> [record(phenotype: meta.phenotype), f] }
             .groupTuple(by: 0)
     )
 
@@ -313,11 +313,11 @@ workflow {
 
         ch_coloc = COLLECT_HYPRCOLOC(
             ch_hyprcoloc.results
-                .map  { meta, tsv -> [[phenotype: meta.phenotype], tsv] }
+                .map  { meta, tsv -> [record(phenotype: meta.phenotype), tsv] }
                 .groupTuple(by: 0)
                 .join(
                     ch_hyprcoloc.failures
-                        .map  { meta, tsv -> [[phenotype: meta.phenotype], tsv] }
+                        .map  { meta, tsv -> [record(phenotype: meta.phenotype), tsv] }
                         .groupTuple(by: 0),
                     by: 0
                 )
@@ -333,14 +333,14 @@ workflow {
     // ---------------------------------------------------------------------------
 
     ch_credsets_by_phenotype = ch_abf.credset
-        .map { meta, f -> [[phenotype: meta.phenotype], f] }
+        .map { meta, f -> [record(phenotype: meta.phenotype), f] }
         .groupTuple(by: 0)
 
     // One entry per phenotype: [meta, [populations, score directories]]
     def ch_flames_by_phenotype = channel.empty()
     if (ch_flames != null) {
         ch_flames_by_phenotype = ch_flames.scores
-            .map { meta, dir -> [[phenotype: meta.phenotype], [meta.population, dir]] }
+            .map { meta, dir -> [record(phenotype: meta.phenotype), [meta.population, dir]] }
             .groupTuple(by: 0)
             .map { meta, pairs ->
                 def sorted = pairs.sort { pair -> pair[0] }
@@ -382,7 +382,7 @@ workflow {
             ch_vep_annotated,
             ch_coloc_results
         )
-        .map { meta, files -> [[phenotype: meta.phenotype], files] }
+        .map { meta, files -> [record(phenotype: meta.phenotype), files] }
         .groupTuple(by: 0)
         .map { meta, files ->
             def keep = files.flatten().findAll { f -> !f.name.endsWith('.pdf') }

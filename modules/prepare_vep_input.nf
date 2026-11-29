@@ -1,13 +1,20 @@
+nextflow.enable.types = true
+
+record Meta {
+    phenotype: String
+    population: String
+}
+
 process PREPARE_VEP_INPUT {
     cpus 1
     container 'ghcr.io/ampregnall/nf-meta-gwas/gwaslab:latest'
-    clusterOptions { "-R \"rusage[mem=4000]\"" }
+    clusterOptions "-R \"rusage[mem=4000]\""
 
     input:
-        tuple val(meta), path(credset)
+        tuple(meta: Meta, credset: Path)
 
     output:
-        tuple val(meta), path("*.vep"), emit: vep_input
+        vep_input: Tuple<Meta, Path> = tuple(meta, file("*.vep"))
 
     script:
     def prefix = "${meta.phenotype}-${meta.population}"
