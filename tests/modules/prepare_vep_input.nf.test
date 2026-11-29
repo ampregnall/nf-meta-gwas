@@ -1,0 +1,32 @@
+nextflow_process {
+
+    name "PREPARE_VEP_INPUT"
+    script "modules/prepare_vep_input.nf"
+    process "PREPARE_VEP_INPUT"
+
+    test("writes one VEP file with every credible set variant") {
+        when {
+            process {
+                """
+                input[0] = channel.of(tuple(
+                    record(phenotype: 'T1', population: 'eur'),
+                    file("${projectDir}/tests/data/text/credsets/T1-eur.credset.txt")
+                ))
+                """
+            }
+        }
+        then {
+            assert process.success
+            assert process.out.vep_input.size() == 1
+            assert process.out.vep_input[0][0] == [phenotype: 'T1', population: 'eur']
+            def out = Result.one(process.out.vep_input[0][1])
+            assert out.fileName.toString() == 'T1-eur.vep_input.vep'
+            // ANNOTATE_CREDSET_VEP joins on the last column, SNPID
+            assert Result.lines(out).sort() == [
+                ['10', '20000500', '20000500', 'A/G', '+', '10:20000500:A:G'].join('\t'),
+                ['2', '20000500', '20000500', 'A/G', '+', '2:20000500:A:G'].join('\t'),
+                ['2', '20010500', '20010500', 'A/G', '+', '2:20010500:A:G'].join('\t')
+            ]
+        }
+    }
+}

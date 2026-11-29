@@ -1,0 +1,37 @@
+nextflow_process {
+
+    name "COLLECT_META_RESULTS"
+    script "modules/collect_meta.nf"
+    process "COLLECT_META_RESULTS"
+
+    test("writes one header, and chromosomes in natural order") {
+        when {
+            process {
+                """
+                input[0] = channel.of(tuple(
+                    record(phenotype: 'T1', population: 'eur'),
+                    [
+                        file("${projectDir}/tests/data/text/chunks/T1-eur.chr10.txt"),
+                        file("${projectDir}/tests/data/text/chunks/T1-eur.chr22.txt"),
+                        file("${projectDir}/tests/data/text/chunks/T1-eur.chr1.txt"),
+                        file("${projectDir}/tests/data/text/chunks/T1-eur.chr2.txt")
+                    ]
+                ))
+                """
+            }
+        }
+        then {
+            assert process.success
+            assert process.out.sumstats.size() == 1
+            assert process.out.sumstats[0][0] == [phenotype: 'T1', population: 'eur']
+            def out = Result.one(process.out.sumstats[0][1])
+            assert out.fileName.toString() == 'T1-eur.txt.gz'
+            assert Result.lines(out).count { it.startsWith('SNPID') } == 1
+            assert Result.lines(out)[0].startsWith('SNPID')
+            assert Result.rows(out)*.SNPID == [
+                '1:100:A:G', '1:200:A:G', '2:100:A:G', '2:200:A:G',
+                '10:100:A:G', '10:200:A:G', '22:100:A:G', '22:200:A:G'
+            ]
+        }
+    }
+}

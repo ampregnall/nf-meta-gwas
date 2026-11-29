@@ -1,0 +1,70 @@
+// The inputs match the output's file pattern too, but only the new file may be
+// an output.
+nextflow_process {
+
+    name "COLLECT_HYPRCOLOC"
+    script "modules/collect_hyprcoloc.nf"
+    process "COLLECT_HYPRCOLOC"
+
+    test("several studies, with results and failures kept apart") {
+        when {
+            process {
+                """
+                input[0] = channel.of(tuple(
+                    record(phenotype: 'T1'),
+                    [
+                        file("${projectDir}/tests/data/text/hyprcoloc/T1-all-study1.hyprcoloc.tsv"),
+                        file("${projectDir}/tests/data/text/hyprcoloc/T1-all-study2.hyprcoloc.tsv")
+                    ],
+                    [
+                        file("${projectDir}/tests/data/text/hyprcoloc/T1-all-study1.hyprcoloc.failures.tsv"),
+                        file("${projectDir}/tests/data/text/hyprcoloc/T1-all-study2.hyprcoloc.failures.tsv")
+                    ]
+                ))
+                """
+            }
+        }
+        then {
+            assert process.success
+            assert process.out.results.size() == 1
+            assert process.out.failures.size() == 1
+            assert process.out.results[0][0] == [phenotype: 'T1']
+            assert process.out.failures[0][0] == [phenotype: 'T1']
+            def results = Result.one(process.out.results[0][1])
+            def failures = Result.one(process.out.failures[0][1])
+            assert results.fileName.toString() == 'T1.hyprcoloc.tsv'
+            assert failures.fileName.toString() == 'T1.hyprcoloc.failures.tsv'
+            assert Result.rows(results)*.eqtl_gene == ['GENE2', 'GENE3']
+            assert Result.rows(failures)*.eqtl_gene == ['GENE10']
+            assert Result.header(failures).contains('error')
+        }
+    }
+
+    test("a single study without failures") {
+        when {
+            process {
+                """
+                input[0] = channel.of(tuple(
+                    record(phenotype: 'T1'),
+                    [file("${projectDir}/tests/data/text/hyprcoloc/T1-all-study1.hyprcoloc.tsv")],
+                    [file("${projectDir}/tests/data/text/hyprcoloc/T1-all-study1.hyprcoloc.failures.tsv")]
+                ))
+                """
+            }
+        }
+        then {
+            assert process.success
+            assert process.out.results.size() == 1
+            assert process.out.failures.size() == 1
+            assert process.out.results[0][0] == [phenotype: 'T1']
+            assert process.out.failures[0][0] == [phenotype: 'T1']
+            def results = Result.one(process.out.results[0][1])
+            def failures = Result.one(process.out.failures[0][1])
+            assert results.fileName.toString() == 'T1.hyprcoloc.tsv'
+            assert failures.fileName.toString() == 'T1.hyprcoloc.failures.tsv'
+            assert Result.rows(results)*.eqtl_gene == ['GENE2']
+            assert Result.rows(failures)*.eqtl_gene == []
+            assert Result.header(failures).contains('error')
+        }
+    }
+}

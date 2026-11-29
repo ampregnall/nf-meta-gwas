@@ -1,0 +1,3 @@
+locus	filename	symbol	FLAMES_scaled
+0	flames-annotate/FLAMES_annotated_10:20000500.txt	FLAMES_EUR	0.6
+1	flames-annotate/FLAMES_annotated_2:20010500.txt	NOT_USED	0.9
