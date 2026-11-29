@@ -25,4 +25,10 @@ process HYPRCOLOC {
         --population   ${meta.population} \\
         --eqtl_study   ${study_name}
     """
+
+    stub:
+    def prefix = "${meta.phenotype}-${meta.population}-${eqtl_parquet.baseName}"
+    """
+    touch ${prefix}.hyprcoloc.tsv ${prefix}.hyprcoloc.failures.tsv
+    """
 }

@@ -125,6 +125,20 @@ nextflow run main.nf \
   -profile voltron
 ```
 
+### Test the workflow wiring
+
+Run every process as a stub, with no containers, reference data, or cluster jobs:
+
+```bash
+# All optional modules on
+nextflow run main.nf -stub -profile test
+
+# Optional modules off
+nextflow run main.nf -stub -profile test -params-file tests/stub/core.json
+```
+
+This checks how the processes connect, not the analysis results. The `test` profile runs locally and doesn't publish outputs. Always use it with `-stub`, and don't combine it with `voltron`.
+
 ---
 
 ## Inputs

@@ -35,4 +35,12 @@ process PLOT_GWAS {
       --output ${prefix} \
       --gtf    ${params.gtf}
     """
+
+    stub:
+    def prefix = meta.cohort
+        ? "${meta.phenotype}-${meta.cohort}-${meta.population}"
+        : "${meta.phenotype}-${meta.population}-meta"
+    """
+    touch ${prefix}.manhattan.png ${prefix}.manhattan.pdf ${prefix}.qq.png ${prefix}.qq.pdf
+    """
 }

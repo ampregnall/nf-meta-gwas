@@ -15,4 +15,10 @@ process COLLECT_HYPRCOLOC {
     awk 'NR==1 || FNR>1' ${result_files}  > ${prefix}.hyprcoloc.tsv
     awk 'NR==1 || FNR>1' ${failure_files} > ${prefix}.hyprcoloc.failures.tsv
     """
+
+    stub:
+    def prefix = "${meta.phenotype}"
+    """
+    touch ${prefix}.hyprcoloc.tsv ${prefix}.hyprcoloc.failures.tsv
+    """
 }

@@ -34,4 +34,10 @@ process VEP {
         --force_overwrite \\
         --fork        ${task.cpus}
     """
+
+    stub:
+    def prefix = "${meta.phenotype}-${meta.population}"
+    """
+    touch ${prefix}.vep_annotation.tab
+    """
 }

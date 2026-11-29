@@ -18,6 +18,12 @@ process QC_CREDSET_SIZES {
         --phenotype ${meta.phenotype} \
         --output ${prefix}
     """
+
+    stub:
+    def prefix = "${meta.phenotype}"
+    """
+    touch ${prefix}.credset-sizes.png ${prefix}.credset-sizes.pdf
+    """
 }
 
 process QC_META_GWAS {
@@ -42,5 +48,11 @@ process QC_META_GWAS {
     qc_meta_gwas.py \
         --input  ${sumstats} \
         --output ${prefix}
+    """
+
+    stub:
+    def prefix = "${meta.phenotype}-${meta.population}-meta"
+    """
+    touch ${prefix}.stub.png ${prefix}.stub.pdf
     """
 }

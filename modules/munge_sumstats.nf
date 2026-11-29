@@ -40,4 +40,11 @@ process MUNGE_SUMSTATS {
       --population ${meta.population} \
       ${override_arg}
     """
+
+    stub:
+    def prefix = "${meta.phenotype}-${meta.cohort}-${meta.population}"
+    """
+    echo "" | gzip > ${prefix}.sumstats.munged.txt.gz
+    touch ${prefix}.filter_stats.txt
+    """
 }

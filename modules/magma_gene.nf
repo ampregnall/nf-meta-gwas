@@ -27,4 +27,10 @@ process MAGMA_GENE {
         --gene-model   snp-wise=mean \
         --out          ${prefix}
     """
+
+    stub:
+    def prefix = "${meta.phenotype}-${meta.population}"
+    """
+    touch ${prefix}.genes.raw ${prefix}.genes.out
+    """
 }

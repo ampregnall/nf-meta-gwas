@@ -37,7 +37,7 @@ workflow {
     ch_input = channel.fromList(samplesheetToList(params.input, "assets/schema_input.json"))
 
     ch_sumstats = ch_input.map { phenotype, trait_type, population, cohort, col_overrides ->
-            def input_file = file("data/raw/${phenotype}/${cohort}-${phenotype}-${population}.sumstats.txt.gz")
+            def input_file = file("${params.raw_dir}/${phenotype}/${cohort}-${phenotype}-${population}.sumstats.txt.gz")
             if (!input_file.exists()) error "Input file not found: ${input_file}"
             [[phenotype: phenotype, type: trait_type, population: population, cohort: cohort, col_overrides: col_overrides ?: ""], input_file]
         }

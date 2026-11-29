@@ -16,4 +16,10 @@ process PREPARE_VEP_INPUT {
         --credset ${credset} \
         --output  ${prefix}.vep_input
     """
+
+    stub:
+    def prefix = "${meta.phenotype}-${meta.population}"
+    """
+    touch ${prefix}.vep_input.vep
+    """
 }

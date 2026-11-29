@@ -13,4 +13,10 @@ process COLLECT_FILTER_STATS {
     """
     awk 'NR==1 || FNR>1' ${filter_stats_files} > ${prefix}.filter_stats.txt
     """
+
+    stub:
+    def prefix = "${meta.phenotype}"
+    """
+    touch ${prefix}.filter_stats.txt
+    """
 }
