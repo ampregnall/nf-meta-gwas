@@ -45,9 +45,11 @@ params {
     gtf: String?
     population_vcf: Map<String, String> = [:]
     ldsc_reference: Map<String, String> = [:]
-    ldcts: String?
-    ldcts_weights: String?
-    ldbaseline: String?
+
+    // Tissue enrichment: runs for the populations with all three
+    ldcts: Map<String, String> = [:]
+    ldcts_weights: Map<String, String> = [:]
+    ldbaseline: Map<String, String> = [:]
 
     // MAGMA and PoPS: run when magma_bfile is set
     magma_bfile: String?
@@ -102,6 +104,19 @@ workflow {
         def missing = populations.findAll { pop -> !refs[pop] }
         if (missing) {
             error "The samplesheet includes populations with no --${name} value: ${missing.join(', ')}"
+        }
+    }
+
+    // Tissue enrichment only runs for populations with matching LD scores
+    def enrichment_refs = [ldcts: params.ldcts, ldcts_weights: params.ldcts_weights, ldbaseline: params.ldbaseline]
+    def enrichment_populations = populations.findAll { pop -> enrichment_refs.every { _name, refs -> refs[pop] } }
+    populations.each { pop ->
+        def missing = enrichment_refs.findAll { _name, refs -> !refs[pop] }.collect { name, _refs -> "--${name}.${pop}" }
+        if (missing.size() == enrichment_refs.size()) {
+            log.warn "No tissue enrichment for ${pop}: it has no matching LD scores (${missing.join(', ')})"
+        }
+        else if (missing) {
+            error "Tissue enrichment for ${pop} also needs ${missing.join(', ')}"
         }
     }
 
@@ -217,8 +232,10 @@ workflow {
             .filter { _meta, _sumstats, leads -> leads.countLines() > 1 }
     )
 
-    // Tissue and cell type enrichment on all meta-analysis results
-    ch_enrichment = TISSUE_ENRICHMENT(ch_collected_meta.sumstats)
+    // Tissue and cell type enrichment, only with LD scores from the same population
+    ch_enrichment = TISSUE_ENRICHMENT(
+        ch_collected_meta.sumstats.filter { meta, _f -> meta.population in enrichment_populations }
+    )
 
     // Manhattan and QQ plots for each input GWAS (post-munging)
     ch_plot_input = PLOT_INPUT_GWAS(ch_sumstats_munged.sumstats_munged)

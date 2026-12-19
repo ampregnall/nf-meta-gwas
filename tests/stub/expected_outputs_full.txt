@@ -1,9 +1,6 @@
 colocalization/T1/T1.hyprcoloc.failures.tsv
 colocalization/T1/T1.hyprcoloc.tsv
-enrichment/NOHITS/NOHITS-all.enrichment.txt
 enrichment/NOHITS/NOHITS-eur.enrichment.txt
-enrichment/T1/T1-afr.enrichment.txt
-enrichment/T1/T1-all.enrichment.txt
 enrichment/T1/T1-eur.enrichment.txt
 filter_stats/NOHITS.filter_stats.txt
 filter_stats/T1.filter_stats.txt

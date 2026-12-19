@@ -17,14 +17,13 @@ process TISSUE_ENRICHMENT {
 
     script:
     def prefix = "${meta.phenotype}-${meta.population}"
-    def ldbaseline = params.ldbaseline
     """
     enrichment.py \
       --input ${sumstats} \
       --output ${prefix}.enrichment.txt \
-      --ldbaseline ${ldbaseline} \
-      --ldcts ${params.ldcts} \
-      --weights ${params.ldcts_weights}
+      --ldbaseline ${params.ldbaseline[meta.population]} \
+      --ldcts ${params.ldcts[meta.population]} \
+      --weights ${params.ldcts_weights[meta.population]}
     """
 
     stub:

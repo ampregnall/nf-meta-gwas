@@ -16,8 +16,7 @@ process LOCUS_PLOT {
         pdf: Tuple<Meta, Set<Path>> = tuple(meta, files("*.locus.pdf", optional: true))
 
     script:
-    def vcf_map = params.population_vcf + [all: params.population_vcf.eur]
-    def vcf_map_json = groovy.json.JsonOutput.toJson(vcf_map)
+    def vcf_map_json = groovy.json.JsonOutput.toJson(params.population_vcf)
     """
     locus_plot.py \
         --locus_summary ${locus_summary} \

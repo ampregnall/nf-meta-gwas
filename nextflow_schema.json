@@ -124,37 +124,118 @@
                         "mid": {
                             "type": "string",
                             "description": "MID LD score prefix."
-                        },
-                        "all": {
-                            "type": "string",
-                            "description": "ALL LD score prefix."
                         }
                     },
                     "minProperties": 1
                 },
                 "ldcts": {
-                    "type": "string",
-                    "format": "file-path",
-                    "exists": true,
-                    "description": "LDSC-CTS .ldcts file."
+                    "type": "object",
+                    "description": "LDSC-CTS .ldcts files, such as --ldcts.eur <file>. Tissue enrichment only runs for populations with ldcts, ldcts_weights, and ldbaseline.",
+                    "properties": {
+                        "eur": {
+                            "type": "string",
+                            "format": "file-path",
+                            "exists": true,
+                            "description": "EUR LDSC-CTS file."
+                        },
+                        "afr": {
+                            "type": "string",
+                            "format": "file-path",
+                            "exists": true,
+                            "description": "AFR LDSC-CTS file."
+                        },
+                        "amr": {
+                            "type": "string",
+                            "format": "file-path",
+                            "exists": true,
+                            "description": "AMR LDSC-CTS file."
+                        },
+                        "eas": {
+                            "type": "string",
+                            "format": "file-path",
+                            "exists": true,
+                            "description": "EAS LDSC-CTS file."
+                        },
+                        "csa": {
+                            "type": "string",
+                            "format": "file-path",
+                            "exists": true,
+                            "description": "CSA LDSC-CTS file."
+                        },
+                        "mid": {
+                            "type": "string",
+                            "format": "file-path",
+                            "exists": true,
+                            "description": "MID LDSC-CTS file."
+                        }
+                    }
                 },
                 "ldcts_weights": {
-                    "type": "string",
-                    "description": "LDSC regression weight prefix."
+                    "type": "object",
+                    "description": "LDSC regression weight prefixes, such as --ldcts_weights.eur <prefix>. Tissue enrichment only runs for populations with ldcts, ldcts_weights, and ldbaseline.",
+                    "properties": {
+                        "eur": {
+                            "type": "string",
+                            "description": "EUR LDSC regression weight prefix."
+                        },
+                        "afr": {
+                            "type": "string",
+                            "description": "AFR LDSC regression weight prefix."
+                        },
+                        "amr": {
+                            "type": "string",
+                            "description": "AMR LDSC regression weight prefix."
+                        },
+                        "eas": {
+                            "type": "string",
+                            "description": "EAS LDSC regression weight prefix."
+                        },
+                        "csa": {
+                            "type": "string",
+                            "description": "CSA LDSC regression weight prefix."
+                        },
+                        "mid": {
+                            "type": "string",
+                            "description": "MID LDSC regression weight prefix."
+                        }
+                    }
                 },
                 "ldbaseline": {
-                    "type": "string",
-                    "description": "LDSC baseline model prefix."
+                    "type": "object",
+                    "description": "LDSC baseline model prefixes, such as --ldbaseline.eur <prefix>. Tissue enrichment only runs for populations with ldcts, ldcts_weights, and ldbaseline.",
+                    "properties": {
+                        "eur": {
+                            "type": "string",
+                            "description": "EUR LDSC baseline model prefix."
+                        },
+                        "afr": {
+                            "type": "string",
+                            "description": "AFR LDSC baseline model prefix."
+                        },
+                        "amr": {
+                            "type": "string",
+                            "description": "AMR LDSC baseline model prefix."
+                        },
+                        "eas": {
+                            "type": "string",
+                            "description": "EAS LDSC baseline model prefix."
+                        },
+                        "csa": {
+                            "type": "string",
+                            "description": "CSA LDSC baseline model prefix."
+                        },
+                        "mid": {
+                            "type": "string",
+                            "description": "MID LDSC baseline model prefix."
+                        }
+                    }
                 }
             },
             "required": [
                 "chain",
                 "gtf",
                 "population_vcf",
-                "ldsc_reference",
-                "ldcts",
-                "ldcts_weights",
-                "ldbaseline"
+                "ldsc_reference"
             ]
         },
         "magma_pops_options": {
