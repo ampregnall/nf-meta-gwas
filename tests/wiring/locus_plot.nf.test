@@ -36,7 +36,7 @@ nextflow_process {
                     '--sumstats T1-eur.txt.gz T1-afr.txt.gz',
                     '--phenotype T1',
                     '--gtf /ref/genes.gtf.gz',
-                    '--population_vcf_map {"eur":"/ref/eur.vcf.gz","afr":"/ref/afr.vcf.gz","all":"/ref/eur.vcf.gz"}'
+                    '--population_vcf_map {"eur":"/ref/eur.vcf.gz","afr":"/ref/afr.vcf.gz"}'
                 ].join(' ')
             ]
         }
@@ -67,7 +67,7 @@ nextflow_process {
                     '--sumstats T1-eur.txt.gz',
                     '--phenotype T1',
                     '--gtf /ref/genes.gtf.gz',
-                    '--population_vcf_map {"eur":"/ref/eur.vcf.gz","afr":"/ref/afr.vcf.gz","all":"/ref/eur.vcf.gz"}'
+                    '--population_vcf_map {"eur":"/ref/eur.vcf.gz","afr":"/ref/afr.vcf.gz"}'
                 ].join(' ')
             ]
         }

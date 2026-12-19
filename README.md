@@ -12,7 +12,7 @@ Downstream steps interpret the results:
 - **Lead variants:** genome-wide significant loci in each meta-analysis, combined across populations
 - **Fine-mapping:** 99% credible sets from approximate Bayes factors (ABF)
 - **Heritability:** SNP heritability for each population's meta-analysis (LDSC)
-- **Tissue and cell type enrichment:** LDSC-CTS partitioned heritability
+- **Tissue and cell type enrichment:** LDSC-CTS partitioned heritability, for populations with matching LD scores
 - **Gene prioritization** (optional): MAGMA gene and GTEx v8 tissue analysis, PoPS, and FLAMES
 - **Variant annotation** (optional): VEP consequences and CADD scores for credible set variants
 - **Colocalization** (optional): HyPrColoc with eQTL data
@@ -126,7 +126,7 @@ docker run --rm --platform linux/amd64 -v "$PWD:/repo:ro" -w /repo <image> \
   Rscript -e 'testthat::test_dir("tests/munge", stop_on_failure = TRUE)'
 ```
 
-They need about 16 GB of memory.
+They need about 16 GB of memory. CI only runs them when you start it by hand: on GitHub, go to **Actions > CI > Run workflow**. Run them after changing `bin/munge_sumstats.R` or its image.
 
 New modules use static types. See [docs/static-typing.md](docs/static-typing.md).
 
@@ -238,9 +238,9 @@ Every population in the samplesheet needs a `population_vcf` and an `ldsc_refere
 | `params.gtf` | Ensembl GTF for gene annotation (Manhattan plot labelling) |
 | `params.population_vcf` | Per-population 1000 Genomes VCF (hg38, 30×) for LD in the locus plots |
 | `params.ldsc_reference` | Per-population Pan-UKBB LD score reference panels |
-| `params.ldcts` | Cell-type LD score file for LDSC-CTS enrichment analysis |
-| `params.ldcts_weights` | LD score weights for LDSC-CTS (HapMap3, no MHC) |
-| `params.ldbaseline` | Baseline LD score annotations for LDSC-CTS |
+| `params.ldcts` | Per-population cell-type LD score files for LDSC-CTS enrichment |
+| `params.ldcts_weights` | Per-population LD score weights for LDSC-CTS (HapMap3, no MHC) |
+| `params.ldbaseline` | Per-population baseline LD score annotations for LDSC-CTS |
 | `params.magma_bfile` | MAGMA 1000G LD reference bfile prefix (`.bed/.bim/.fam`) |
 | `params.magma_gene_annot` | MAGMA pre-built gene annotation file (GRCh38 Ensembl) |
 | `params.magma_gtex_covar` | GTEx v8 tissue-average expression matrix for MAGMA tissue analysis |
@@ -275,6 +275,7 @@ Optional analyses run when their main parameter is set:
 | MAGMA and PoPS | `magma_bfile` | The other `magma_*` parameters, `pops_gene_annot`, `pops_feature_prefix`, and `pops_control_features` |
 | FLAMES | `flames_annotation_data` | `flameschain`, MAGMA, PoPS, `vep_cache`, and `cadd_snvs` |
 | HyPrColoc | `eqtl_catalog_path` | – |
+| Tissue enrichment | `ldcts` | `ldcts_weights` and `ldbaseline`, for the same populations |
 | VEP | `vep_cache` | – |
 
 To turn off an analysis that a profile turns on, set its main parameter to `null` in a JSON params file, such as `{"vep_cache": null}`, and pass the file with `-params-file`. If you turn off MAGMA and PoPS, or VEP, turn off FLAMES too.
@@ -287,9 +288,9 @@ To turn off an analysis that a profile turns on, set its main parameter to `null
 | `--keep_indels` | `true` | Keep indels. Set to `false` to remove them |
 | `--chain` | `null` | LiftOver chain file |
 | `--gtf` | `null` | Ensembl GTF file |
-| `--ldcts` | `null` | Cell-type LD scores for LDSC-CTS |
-| `--ldcts_weights` | `null` | LD score weights for LDSC-CTS |
-| `--ldbaseline` | `null` | Baseline LD score annotations for LDSC-CTS |
+| `--ldcts.<population>` | – | Cell-type LD scores for LDSC-CTS |
+| `--ldcts_weights.<population>` | – | LD score weights for LDSC-CTS |
+| `--ldbaseline.<population>` | – | Baseline LD score annotations for LDSC-CTS |
 | `--magma_bfile` | `null` | MAGMA LD reference bfile prefix |
 | `--magma_gene_annot` | `null` | MAGMA gene annotation file |
 | `--magma_gtex_covar` | `null` | GTEx v8 covariate matrix for MAGMA tissue analysis |
@@ -366,7 +367,7 @@ results/
 
 **`flames-scores/`** — final FLAMES XGBoost gene prioritisation scores per locus
 
-> **Note — LD references:** Heritability is only estimated for each population's meta-analysis, not for the across-population (`all`) one. Tissue enrichment runs on all of them, but uses the same LD scores (`ldbaseline`, `ldcts`, and `ldcts_weights`) for every population. MAGMA also uses one reference, `magma_bfile`.
+> **Note — LD references:** LDSC and the locus plots only use reference panels from the same population. No panel matches a mix of populations, so the across-population (`all`) results have no heritability or tissue enrichment, and their locus plots have no LD colors. Tissue enrichment is skipped, with a warning, for populations without their own LD scores. The `voltron` profile only has them for `eur`. **MAGMA is the exception:** it uses one panel, `magma_bfile`, for every population, so that the across-population results also get MAGMA, PoPS, and FLAMES. On Voltron, it has all 1000 Genomes populations.
 
 > **Note — optional analyses:** MAGMA, PoPS, FLAMES, HyPrColoc, and VEP only run when their main parameters are set (see [Parameters](#parameters)). The `voltron` profile turns on all of them except HyPrColoc.
 

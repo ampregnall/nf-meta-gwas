@@ -89,7 +89,6 @@ def main():
         return
 
     vcf_map = json.loads(args.population_vcf_map)
-    eur_vcf = vcf_map.get("eur")
 
     sumstats_map = {}
     for f in args.sumstats:
@@ -129,8 +128,8 @@ def main():
                 print(f"  No data in {chrom}:{start}-{end} for {pop}, skipping panel.")
                 continue
 
-            # Fallback to EUR VCF for any population without a dedicated entry
-            vcf_path = vcf_map.get(pop.lower(), eur_vcf)
+            # No reference matches a mix of populations, so that panel has no LD colors
+            vcf_path = None if pop.lower() == "all" else vcf_map[pop.lower()]
 
             panels.append(region_df)
             vcfs.append(vcf_path)

@@ -40,5 +40,7 @@ check 1 'no --population_vcf value: mid' -profile test --input mid.csv
 check 1 "Expected any of"                -profile test --input bad_type.csv
 check 1 'magma_gtex_covar'               -profile test -params-file magma.json
 check 1 'magma_bfile'                    -profile test -params-file flames.json
+check 1 'also needs --ldcts_weights.afr' -profile test --ldcts.afr "$repo/tests/stub/references/tissues.ldcts"
+check 0 'No tissue enrichment for afr'   -profile test
 
 exit $failed
