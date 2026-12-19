@@ -429,6 +429,14 @@ To measure memory, Nextflow needs `ps` in every image, and tasks fail in images 
 - Tasks killed for using too much memory usually have no `peak_rss`.
 - To compare with LSF's numbers, run `bacct -l <native_id>` with the job ID from the trace. LSF also samples memory, so it can miss short spikes too.
 
+**To summarize memory and time for each process**, run this from the same version of the pipeline as the run. It only needs Python 3:
+
+```bash
+python3 scripts/summarize_resources.py results/pipeline_info
+```
+
+It compares the memory each process requested with the median, 95th percentile, and maximum it used, and suggests a new request: the 95th percentile plus 25%. It also lists times, data read, and how many attempts were killed. Tasks that are in several traces because of `-resume` are counted once. Add `--tsv <file>` to save the table. Treat the suggestions as a starting point, because of the limits above. `MUNGE_SUMSTATS` has short spikes that `peak_rss` misses, so its suggestion is never below its current request.
+
 ---
 
 ## Containers
