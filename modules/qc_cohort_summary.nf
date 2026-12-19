@@ -6,7 +6,7 @@ record Meta {
 
 process QC_COHORT_SUMMARY {
     cpus 1
-    clusterOptions "-R \"rusage[mem=8000]\""
+    label 'mem_8'
 
     input:
         tuple(meta: Meta, filter_stats: Path, ldsc_h2: Path, qc_summaries: List<Path>)

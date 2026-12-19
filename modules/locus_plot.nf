@@ -6,9 +6,7 @@ record Meta {
 
 process LOCUS_PLOT {
     cpus 4
-    clusterOptions { "-R \"rusage[mem=${32000 * task.attempt}]\"" }
-    maxRetries 2
-    errorStrategy { task.exitStatus in 137..140 ? 'retry' : 'finish' }
+    label 'mem_32'
 
     input:
         tuple(meta: Meta, locus_summary: Path, sumstats_files: List<Path>)

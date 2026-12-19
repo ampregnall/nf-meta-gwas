@@ -378,7 +378,7 @@ results/
 | `apptainer` | Uses Apptainer. Set `NXF_APPTAINER_CACHEDIR` to choose where images are saved |
 | `apple` | Uses [Apple container](https://github.com/apple/container) on Apple silicon. Untested |
 | `voltron` | Runs on Voltron (LSF, `voltron_normal` queue) with Apptainer, and saves run reports. Settings and reference files are in `conf/voltron.config` |
-| `slurm` | Example for a SLURM cluster, in `conf/slurm.config`. Add your partition, account, and memory with `-c` |
+| `slurm` | Example for a SLURM cluster, in `conf/slurm.config`. Add your partition and account with `-c` |
 | `reports` | Saves [run reports](#run-reports). Already on for `voltron` |
 | `test` | Stub runs only (`-stub`). Uses placeholder files, and publishes no results or reports |
 
@@ -396,11 +396,18 @@ Use one of these combinations. Except where noted, the order doesn't matter:
 | Any other row above except `test` and `test,docker`, plus `reports` | Also saving run reports |
 | `test,reports` | Testing the reports, with `-stub`. Put `test` first, because `test` turns reports off |
 
-Nextflow applies profiles in the order you list them. Don't combine `voltron` with `slurm`, `test`, or another container profile. If you combine `slurm` and `voltron`, the run stops or uses the wrong scheduler. Only one container profile can be on at a time.
+Nextflow applies profiles in the order you list them. Don't combine `voltron` with `slurm`, `test`, or another container profile. If you combine `slurm` and `voltron`, the run uses the wrong scheduler or memory settings. Only one container profile can be on at a time.
 
 **Images:** On a cluster, the image folder must be on a shared filesystem. If `NXF_APPTAINER_CACHEDIR` isn't set, the `apptainer` profile saves images in the work folder, so deleting `work/` deletes them too. `voltron` always uses `containers/` in the pipeline folder and ignores `NXF_APPTAINER_CACHEDIR`. With Apptainer, the image path is part of Nextflow's cache key, so moving the image folder makes every container task run again, even with `-resume`.
 
-**SLURM:** The pipeline's built-in memory requests are for LSF, so `slurm` removes them. Only `LDSC_CORRECTION` and `HERITABILITY` request memory on SLURM; set `process.memory` in your own config for the rest.
+**Memory:** Each process has a label, such as `mem_48`, for its memory in GB. Every retry asks for more. A task is retried up to 4 times if its exit code is 137–140, which usually means it was killed, such as for using too much memory.
+
+- **`voltron`** uses the labels in `conf/voltron.config` to reserve memory with `rusage`, with **no hard limit (`-M`)**. LSF kills jobs that go over a hard limit, even briefly. Don't set `memory` for Voltron, because Nextflow turns it into `-M`. CI checks this with `tests/lsf/check_lsf.sh`.
+- **Other profiles** use `memory`, from `conf/resources.config`. Schedulers and containers can treat this as a hard limit. If a task asks for more memory or CPUs than your computer has, it won't start, so set limits in your own config and add it with `-c`. Tasks that need more than your limit can still fail:
+
+```groovy
+process.resourceLimits = [cpus: 8, memory: 32.GB]
+```
 
 ### Run reports
 
@@ -416,7 +423,7 @@ To measure memory, Nextflow needs `ps` in every image, and tasks fail in images 
 
 **Limits of the memory numbers:**
 
-- On Voltron, most tasks request memory with `clusterOptions`, which Nextflow can't read. The trace's `memory` column is only filled in for `LDSC_CORRECTION` and `HERITABILITY`.
+- On Voltron, tasks reserve memory with `clusterOptions`, which Nextflow can't read, so the trace's `memory` column is empty.
 - `peak_rss` can miss short spikes. Nextflow checks each running process's peak memory about every second at first, then every 5 seconds, and every 30 seconds after about 10 minutes. A spike is caught if its process is still running at the next check. It's missed if the process, such as a short-lived worker, ends first.
 - `peak_rss` can also be too high. It adds up the peak of each process, so memory shared by a process and its workers is counted more than once.
 - Tasks killed for using too much memory usually have no `peak_rss`.

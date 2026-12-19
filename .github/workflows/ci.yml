@@ -61,6 +61,24 @@ jobs:
       - name: Run reports
         run: tests/stub/check_reports.sh
 
+  lsf:
+    name: LSF requests
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Nextflow
+        uses: nf-core/setup-nextflow@c66f1bfa2dc817ae23f4b34eaa26fa5f1453ca71  # v3.1.0
+        with:
+          version: '26.10.7'
+
+      - name: Memory requests for voltron, with no hard limits
+        run: tests/lsf/check_lsf.sh
+
   containers:
     name: Container (${{ matrix.image }})
     runs-on: ubuntu-latest

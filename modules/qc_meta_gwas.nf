@@ -12,7 +12,7 @@ record Meta {
 
 process QC_CREDSET_SIZES {
     cpus 1
-    clusterOptions "-R \"rusage[mem=4000]\""
+    label 'mem_4'
 
     input:
         tuple(meta: PhenotypeMeta, credset_files: List<Path>)
@@ -38,7 +38,7 @@ process QC_CREDSET_SIZES {
 
 process QC_META_GWAS {
     cpus 1
-    clusterOptions "-R \"rusage[mem=8000]\""
+    label 'mem_8'
 
     input:
         tuple(meta: Meta, sumstats: Path)

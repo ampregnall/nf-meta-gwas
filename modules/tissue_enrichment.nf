@@ -7,9 +7,7 @@ record Meta {
 
 process TISSUE_ENRICHMENT {
     cpus 1
-    clusterOptions { "-R \"rusage[mem=${24000 * task.attempt}]\"" }
-    maxRetries 4
-    errorStrategy { task.exitStatus in 137..140 ? 'retry' : 'finish' }
+    label 'mem_24'
 
     input:
         tuple(meta: Meta, sumstats: Path)

@@ -7,9 +7,7 @@ record Meta {
 
 process HYPRCOLOC {
     cpus 1
-    clusterOptions { "-R \"rusage[mem=${16000 * task.attempt}]\"" }
-    maxRetries 2
-    errorStrategy { task.exitStatus in 137..140 ? 'retry' : 'finish' }
+    label 'mem_16'
 
     input:
         tuple(meta: Meta, sumstats: Path, lead_variants: Path, eqtl_parquet: Path)

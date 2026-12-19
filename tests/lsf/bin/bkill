@@ -1,0 +1,3 @@
+#!/usr/bin/env bash
+# Nextflow reads .exitcode, so this fake has nothing to report
+exit 0

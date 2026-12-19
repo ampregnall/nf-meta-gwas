@@ -6,7 +6,7 @@ record Meta {
 
 process RENDER_REPORT {
     cpus 2
-    clusterOptions "-R \"rusage[mem=8000]\""
+    label 'mem_8'
 
     input:
         tuple(

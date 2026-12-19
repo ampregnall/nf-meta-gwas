@@ -1,0 +1,21 @@
+#!/usr/bin/env bash
+# Fake bsub for check_lsf.sh. Logs each job's request, then runs its stub. If
+# FAIL_FIRST is set, each task's first attempts fail as if they ran out of memory.
+job=$(cat)
+name=$(sed -n 's/^### name: "\(.*\)"$/\1/p' <<< "$job" | head -n 1)
+key=$(tr -c 'A-Za-z0-9' '_' <<< "$name")
+attempt=$(($(cat "$LSF_STATE/$key" 2> /dev/null || echo 0) + 1))
+echo "$attempt" > "$LSF_STATE/$key"
+request=$(grep -E '^#BSUB -(n|M|R|W) ' <<< "$job" | sed 's/^#BSUB //' | tr '\n' ' ')
+printf '%s\t%s\t%s\n' "${name%% *}" "$attempt" "$request" >> "$LSF_STATE/requests.log"
+
+: > .command.begin
+if [ "$attempt" -le "${FAIL_FIRST:-0}" ]; then
+    : > .command.out
+    : > .command.err
+    printf 137 > .exitcode
+else
+    bash .command.sh > .command.out 2> .command.err
+    printf '%s' "$?" > .exitcode
+fi
+echo "Job <$RANDOM$RANDOM> is submitted to queue <fake>."

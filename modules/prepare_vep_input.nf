@@ -7,7 +7,7 @@ record Meta {
 
 process PREPARE_VEP_INPUT {
     cpus 1
-    clusterOptions "-R \"rusage[mem=4000]\""
+    label 'mem_4'
 
     input:
         tuple(meta: Meta, credset: Path)
