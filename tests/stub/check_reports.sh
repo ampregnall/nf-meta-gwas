@@ -44,6 +44,9 @@ for field in native_id process tag status exit attempt cpus memory realtime %cpu
 done
 [ "$(wc -l < "$trace")" -gt 1 ] || fail "the trace has no tasks"
 
+python3 "$repo/scripts/summarize_resources.py" results/pipeline_info --tsv "$work/summary.tsv" > /dev/null
+grep -q '^MUNGE_SUMSTATS' "$work/summary.tsv" || fail "summarize_resources.py didn't list MUNGE_SUMSTATS"
+
 # A second run, with -resume, adds its own files and doesn't change the first run's
 run -profile test,reports -resume
 check_files results 2
