@@ -34,6 +34,15 @@ parser <- ArgumentParser(
 )
 
 parser$add_argument(
+  "--inputs",
+  type = "character",
+  nargs = "+",
+  required = TRUE,
+  metavar = "FILE",
+  help = "Parquet files, one for each cohort"
+)
+
+parser$add_argument(
   "--chr",
   type = "integer",
   required = TRUE,
@@ -89,10 +98,11 @@ if (args$trait_type == "binary") {
 }
 
 # -----------------------------------------------------------------------------
-# 3. Discover input files
+# 3. Input files
 # -----------------------------------------------------------------------------
-parquet_files <- list.files(".", pattern = args$pattern, full.names = TRUE)
-log_info("Found {length(parquet_files)} parquet files")
+# Sorted, so the order of the cohorts can't change how the sums are rounded
+parquet_files <- sort(args$inputs)
+log_info("Using {length(parquet_files)} parquet files")
 
 # -----------------------------------------------------------------------------
 # 4. Open dataset and run IVW meta-analysis

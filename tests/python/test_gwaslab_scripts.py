@@ -4,6 +4,8 @@ import gzip
 
 import numpy as np
 import pandas as pd
+import pyarrow as pa
+import pyarrow.parquet as pq
 import pytest
 
 pytest.importorskip("gwaslab")
@@ -36,6 +38,25 @@ def test_ldsc_correction_does_not_add_mlog10p(load_script):
     df = sumstats().drop(columns="MLOG10P")
     load_script("ldsc").correct_for_intercept(df, 4.0)
     assert "MLOG10P" not in df.columns
+
+
+def test_each_chromosome_gets_a_file_with_the_same_column_types(load_script, tmp_path):
+    data = pd.DataFrame({
+        "CHR": pd.array([1, 1, 2, 23], dtype="Int64"),
+        "POS": pd.array([10, 20, 30, 40], dtype="Int64"),
+        "rsID": [None, None, "rs3", "rs4"],  # all missing on chromosome 1
+        "EA": pd.Categorical(["A", "G", "ACGT", "T"]),
+    }, index=[7, 3, 5, 1])
+    load_script("ldsc").write_by_chromosome(data, str(tmp_path / "T1-C1-eur"))
+
+    assert {f.name for f in tmp_path.iterdir()} == {f"T1-C1-eur.chr{c}.parquet" for c in range(1, 23)}
+    tables = {c: pq.read_table(tmp_path / f"T1-C1-eur.chr{c}.parquet") for c in range(1, 23)}
+    assert [tables[c].num_rows for c in (1, 2, 3)] == [2, 1, 0]
+    assert tables[1]["POS"].to_pylist() == [10, 20]
+    assert tables[2].to_pylist() == [{"CHR": 2, "POS": 30, "rsID": "rs3", "EA": "ACGT"}]
+    for table in tables.values():
+        assert table.schema.types == tables[2].schema.types
+    assert not any(pa.types.is_dictionary(t) or pa.types.is_null(t) for t in tables[3].schema.types)
 
 
 # ---- munge_sumstats.py

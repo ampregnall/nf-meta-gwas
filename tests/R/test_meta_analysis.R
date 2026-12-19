@@ -26,7 +26,7 @@ meta <- function(..., type = "binary") {
   old <- setwd(file.path(dir, "in"))
   on.exit(setwd(old))
   log <- suppressWarnings(system2(
-    "Rscript", c(shQuote(script), "--output", shQuote(file.path(dir, "out")), "--type", type, "--chr", "1"),
+    "Rscript", c(shQuote(script), "--inputs", list.files(), "--output", shQuote(file.path(dir, "out")), "--type", type, "--chr", "1"),
     stdout = TRUE, stderr = TRUE
   ))
   out <- file.path(dir, "out.chr1.txt")
