@@ -11,7 +11,8 @@ process META_ANALYZE {
     label 'mem_48'
     
     input:
-        tuple(meta: Meta, sumstats: List<Path>, chrom: Integer)
+        // One file per cohort, with only this chromosome
+        tuple(meta: Meta, chrom: Integer, sumstats: List<Path>)
 
     output:
         tuple(meta, file("*.txt"))
@@ -20,6 +21,7 @@ process META_ANALYZE {
     def prefix = "${meta.phenotype}-${meta.population}"
     """
     meta_analysis.R \
+      --inputs ${sumstats.collect { f -> "${f}" }.join(' ')} \
       --output ${prefix} \
       --type ${meta.type} \
       --chr ${chrom}

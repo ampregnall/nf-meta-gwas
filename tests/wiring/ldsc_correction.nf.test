@@ -8,7 +8,7 @@ nextflow_process {
     config "./nextflow.config"
     tag "wiring"
 
-    test("has one file per output") {
+    test("has one parquet file per chromosome") {
         when {
             process {
                 """
@@ -23,7 +23,7 @@ nextflow_process {
             assert process.success
             assert process.out.sumstats_parquet.size() == 1
             assert process.out.sumstats_parquet[0][0] == [phenotype: 'T1', type: 'binary', population: 'afr', cohort: 'C1', col_overrides: '']
-            assert Result.one(process.out.sumstats_parquet[0][1]).fileName.toString() == 'T1-C1-afr.sumstats.parquet'
+            assert Result.names(process.out.sumstats_parquet[0][1]).toSet() == (1..22).collect { "T1-C1-afr.chr${it}.parquet".toString() }.toSet()
             assert process.out.sumstats_txt.size() == 1
             assert process.out.sumstats_txt[0][0] == [phenotype: 'T1', type: 'binary', population: 'afr', cohort: 'C1', col_overrides: '']
             assert Result.one(process.out.sumstats_txt[0][1]).fileName.toString() == 'T1-C1-afr.sumstats.processed.txt.gz'

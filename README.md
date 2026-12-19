@@ -134,7 +134,7 @@ nextflow run main.nf -stub -profile test
 nextflow run main.nf -stub -profile test -params-file tests/stub/core.json
 ```
 
-To also check that every phenotype gets its reports and nothing is published, run `tests/stub/check.sh`. To check where every result is published, run `tests/stub/check_outputs.sh`, which publishes stub files to a temporary folder. To check the samplesheet rules, and that each row uses the right file, run `tests/stub/check_samplesheet.sh`. If you add, rename, or move an output on purpose, update `tests/stub/expected_outputs_*.txt`. To check the run reports, run `tests/stub/check_reports.sh`. CI runs lint, these checks, the parameter checks, and the tests below on every pull request.
+To also check that every phenotype gets its reports and nothing is published, run `tests/stub/check.sh`. To check where every result is published, run `tests/stub/check_outputs.sh`, which publishes stub files to a temporary folder. To check the samplesheet rules, and that each row uses the right file, run `tests/stub/check_samplesheet.sh`. If you add, rename, or move an output on purpose, update `tests/stub/expected_outputs_*.txt`. To check that each meta-analysis task gets its chromosome from the right cohorts, run `tests/stub/check_chromosomes.sh`. To check the run reports, run `tests/stub/check_reports.sh`. CI runs lint, these checks, the parameter checks, and the tests below on every pull request.
 
 The tests in `tests/R` and `tests/python` check the calculations, using made-up data with known answers. CI runs them in the production containers. To run them yourself, you need the same packages:
 

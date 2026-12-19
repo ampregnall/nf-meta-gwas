@@ -58,6 +58,9 @@ jobs:
       - name: Published files
         run: tests/stub/check_outputs.sh
 
+      - name: Files for each META_ANALYZE task
+        run: tests/stub/check_chromosomes.sh
+
       - name: Run reports
         run: tests/stub/check_reports.sh
 

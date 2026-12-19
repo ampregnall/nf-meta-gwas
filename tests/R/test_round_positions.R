@@ -34,7 +34,7 @@ test_that("round positions are written in full from the meta-analysis to the FLA
   read <- function(path) read.delim(path, colClasses = "character")
 
   setwd("in")
-  run("meta_analysis.R", "--output", "../T-all", "--type", "continuous", "--chr", "2")
+  run("meta_analysis.R", "--inputs", "c1.sumstats.parquet", "--output", "../T-all", "--type", "continuous", "--chr", "2")
   setwd("..")
   meta <- read("T-all.chr2.txt")
   expect_equal(meta$POS, full(pos))

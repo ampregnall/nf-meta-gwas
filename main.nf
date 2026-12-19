@@ -153,25 +153,29 @@ workflow {
             .groupTuple(by: 0)
     )
 
+    // One file per cohort and chromosome: [meta, chromosome, file]
     ch_ldsc_corrected = ch_ldsc_out.sumstats_parquet
-
-    ch_chroms = channel.of(1..22)
+        .flatMap { meta, files ->
+            files.collect { f -> tuple(meta, (f.name =~ /\.chr(\d+)\.parquet$/)[0][1].toInteger(), f) }
+        }
 
     ch_across_populations = ch_ldsc_corrected
-        .map { meta, sumstats ->
-            tuple(record(phenotype: meta.phenotype, population: "all", type: meta.type), sumstats)
+        .map { meta, chrom, f ->
+            tuple(record(phenotype: meta.phenotype, population: "all", type: meta.type), chrom, f)
         }
-        .groupTuple(by: 0)
-        .combine(ch_chroms)
 
     ch_within_populations = ch_ldsc_corrected
-        .map { meta, sumstats ->
-            tuple(record(phenotype: meta.phenotype, population: meta.population, type: meta.type), sumstats)
+        .map { meta, chrom, f ->
+            tuple(record(phenotype: meta.phenotype, population: meta.population, type: meta.type), chrom, f)
         }
-        .groupTuple(by: 0)
-        .combine(ch_chroms)
 
-    ch_meta = META_ANALYZE(ch_across_populations.mix(ch_within_populations))
+    // Each task gets its chromosome from every cohort. Sort the files: they arrive
+    // in any order, and a different order would make -resume rerun the task.
+    ch_meta = META_ANALYZE(
+        ch_across_populations.mix(ch_within_populations)
+            .groupTuple(by: [0, 1])
+            .map { meta, chrom, files -> tuple(meta, chrom, files.sort { f -> f.name }) }
+    )
     ch_collected_meta = COLLECT_META_RESULTS(
         ch_meta
             .map { meta, txt ->
