@@ -41,19 +41,32 @@ munge <- function(data, type = "binary", indels = "keep", mac = 50, overrides = 
   )
 }
 
-# Real dbSNP sites on chr19, each with its reference base and a made-up alternate
-real_snps <- function(n) {
-  sites <- as.data.frame(BSgenome::snpsByOverlaps(
-    SNPlocs.Hsapiens.dbSNP155.GRCh38::SNPlocs.Hsapiens.dbSNP155.GRCh38,
-    GenomicRanges::GRanges("19", IRanges::IRanges(44900000, 44901000))
-  ))
-  pos <- unique(sites$pos)[seq_len(n)]
-  ref <- as.character(BSgenome::getSeq(
-    BSgenome.Hsapiens.NCBI.GRCh38::BSgenome.Hsapiens.NCBI.GRCh38,
-    GenomicRanges::GRanges("19", IRanges::IRanges(pos, width = 1))
-  ))
-  data.frame(pos, ref, alt = unname(c(A = "G", G = "A", C = "T", T = "C")[ref]))
+# Real positions on chr19: their reference base, a made-up alternate, and whether
+# dbSNP has them. This runs in its own R process. Otherwise, this one would keep
+# the genome and dbSNP in memory while munge_sumstats.R loads them too, and CI
+# would run out.
+read_sites <- function() {
+  code <- tempfile(fileext = ".R")
+  result <- tempfile(fileext = ".rds")
+  writeLines(c(
+    "chr19 <- function(start, end) GenomicRanges::GRanges('19', IRanges::IRanges(start, end))",
+    "pos <- 44900000:44901000",
+    "ref <- as.character(BSgenome::getSeq(",
+    "  BSgenome.Hsapiens.NCBI.GRCh38::BSgenome.Hsapiens.NCBI.GRCh38, chr19(pos, pos)",
+    "))",
+    "snps <- as.data.frame(BSgenome::snpsByOverlaps(",
+    "  SNPlocs.Hsapiens.dbSNP155.GRCh38::SNPlocs.Hsapiens.dbSNP155.GRCh38, chr19(min(pos), max(pos))",
+    "))",
+    sprintf("saveRDS(data.frame(pos, ref, in_dbsnp = pos %%in%% snps$pos), '%s')", result)
+  ), code)
+  log <- suppressWarnings(system2("Rscript", shQuote(code), stdout = TRUE, stderr = TRUE))
+  if (!file.exists(result)) stop("Can't read the sites:\n", paste(log, collapse = "\n"))
+  sites <- readRDS(result)
+  sites$alt <- unname(c(A = "G", G = "A", C = "T", T = "C")[sites$ref])
+  sites
 }
+SITES <- read_sites()
+real_snps <- function(n) SITES[SITES$in_dbsnp, ][seq_len(n), ]
 
 test_that("SNPs that match the genome aren't changed, and get rsIDs", {
   res <- munge(known())
@@ -100,31 +113,20 @@ test_that("a file on the reverse strand is an error, not an empty result", {
 })
 
 test_that("SNPs that don't match the genome, or aren't in dbSNP, are removed", {
-  site <- function(pos) GenomicRanges::GRanges("19", IRanges::IRanges(pos, width = 1))
-  genome <- BSgenome.Hsapiens.NCBI.GRCh38::BSgenome.Hsapiens.NCBI.GRCh38
-  dbsnp <- SNPlocs.Hsapiens.dbSNP155.GRCh38::SNPlocs.Hsapiens.dbSNP155.GRCh38
-  range <- GenomicRanges::GRanges("19", IRanges::IRanges(44900000, 44901000))
-  real <- as.data.frame(BSgenome::snpsByOverlaps(dbsnp, range))
-  real <- real[!duplicated(real$pos), ][1:20, ]
-  absent <- setdiff(44900000:44901000, real$pos)
-  absent <- setdiff(absent, as.data.frame(BSgenome::snpsByOverlaps(dbsnp, range))$pos)[1]
-  alleles <- function(pos) {
-    ref <- as.character(BSgenome::getSeq(genome, site(pos)))
-    list(ref = ref, alt = unname(c(A = "G", G = "A", C = "T", T = "C")[ref]))
-  }
-  good <- alleles(real$pos)
-  bad <- alleles(real$pos[1])
-  wrong <- setdiff(c("A", "C", "G", "T"), c(bad$ref, chartr("ACGT", "TGCA", bad$ref)))[1]
-  wrong_pair <- c(chartr("ACGT", "TGCA", bad$ref), wrong)
+  real <- real_snps(20)
+  absent <- SITES[!SITES$in_dbsnp, ][1, ]
+  # Neither allele is the reference, on either strand
+  flipped <- chartr("ACGT", "TGCA", real$ref[1])
+  wrong <- setdiff(c("A", "C", "G", "T"), c(real$ref[1], flipped))[1]
   data <- rbind(
-    sumstats(19, real$pos, good$alt, good$ref),
-    sumstats(19, absent, alleles(absent)$alt, alleles(absent)$ref),
-    sumstats(19, real$pos[1], wrong_pair[1], wrong_pair[2])
+    sumstats(19, real$pos, real$alt, real$ref),
+    sumstats(19, absent$pos, absent$alt, absent$ref),
+    sumstats(19, real$pos[1], flipped, wrong)
   )
   res <- munge(data)
   expect_equal(res$stats$n_after_palindromic - res$stats$n_after_reference, 2)
   expect_equal(res$out$POS, real$pos)
-  expect_equal(res$out$EA, good$alt)
+  expect_equal(res$out$EA, real$alt)
 })
 
 test_that("palindromic SNPs are removed without other SNPs at the same position", {
