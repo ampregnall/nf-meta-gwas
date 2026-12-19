@@ -21,20 +21,16 @@ process MUNGE_SUMSTATS {
 
     script:
     def prefix = "${meta.phenotype}-${meta.cohort}-${meta.population}"
-    def popvcf = params.population_vcf[meta.population]
-    def ldsc = params.ldsc_reference[meta.population]
+    def indels = params.keep_indels ? 'keep' : 'remove'
     def override_arg = meta.col_overrides ? "--col_overrides '${meta.col_overrides}'" : ""
     """
-    munge_sumstats.py \
+    munge_sumstats.R \
       --input ${sumstats} \
       --output ${prefix} \
       --type ${meta.type} \
       --mac ${params.mac} \
+      --indels ${indels} \
       --chain ${params.chain} \
-      --fasta ${params.fasta} \
-      --dbsnp ${params.dbsnp} \
-      --popvcf ${popvcf} \
-      --ldsc ${ldsc} \
       --threads ${task.cpus} \
       --phenotype ${meta.phenotype} \
       --cohort ${meta.cohort} \

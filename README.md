@@ -33,10 +33,10 @@ Raw summary statistics (per cohort × population)
         ▼
 ┌─────────────────────────────────────────────────────────────┐
 │  MUNGE_SUMSTATS                                             │
-│  • Build inference and liftover to GRCh38 (if needed)      │
-│  • Basic QC: remove duplicates, normalize alleles           │
-│  • Harmonize against reference genome, assign rsIDs         │
-│  • Allele frequency inference from population VCF           │
+│  • Build inference and liftover to GRCh38 (if needed)       │
+│  • Basic QC, and removal of palindromic SNPs                │
+│  • Check SNPs against GRCh38 and dbSNP 155 (MungeSumstats)  │
+│  • Remove duplicates                                        │
 │  • MAC filter                                               │
 └─────────────────────────────────────────────────────────────┘
         │
@@ -143,6 +143,13 @@ Rscript -e 'testthat::test_dir("tests/R", stop_on_failure = TRUE)'
 python -m pytest tests/python
 ```
 
+The harmonization tests in `tests/munge` use real SNPs, so they need the genome and dbSNP from the `mungesumstats` image:
+
+```bash
+docker run --rm --platform linux/amd64 -v "$PWD:/repo:ro" -w /repo <image> \
+  Rscript -e 'testthat::test_dir("tests/munge", stop_on_failure = TRUE)'
+```
+
 
 This checks how the processes connect, not the analysis results. The `test` profile runs locally and doesn't publish outputs or reports. Always use it with `-stub`, and don't combine it with `voltron`.
 
@@ -177,7 +184,7 @@ Pass the samplesheet path with `--input`. The file must be a comma-separated CSV
 | `trait_type` | string | `binary` or `continuous` |
 | `population` | string | Population code — one of `eur`, `afr`, `amr`, `eas`, `csa`, `mid` |
 | `cohort` | string | Cohort identifier (e.g. `ukbb`) |
-| `col_overrides` | string | Optional. Column names, if the file doesn't use gwaslab's. Put the value in quotes |
+| `col_overrides` | string | Optional. Column names, if the file doesn't use [these](#raw-summary-statistics). Put the value in quotes |
 | `sumstats` | path | Optional. Path to the summary statistics file. If empty, the pipeline looks in `raw_dir` |
 
 Columns can be in any order. Each combination of phenotype, cohort, and population can only be listed once.
@@ -209,22 +216,40 @@ Rules for `sumstats`:
 
 Rows that share a file must use different `col_overrides`, such as for a file with results for several traits. If they don't, the run stops if the rows are for the same phenotype, because the meta-analysis would count the data twice. For different phenotypes, it only shows a warning. This check needs at least one of the rows to use `sumstats`. It follows symlinks, but can't find copies of a file.
 
-Files must use the **gwaslab** column names below, or set `col_overrides`. Required columns depend on trait type:
+Files must use the column names below, in upper or lower case, or set `col_overrides`. Required columns depend on trait type:
 
 | Column | Description |
 |--------|-------------|
 | `CHR` | Chromosome |
 | `POS` | Base-pair position (any build — liftover to GRCh38 is performed automatically if hg19 is detected) |
-| `RSID` | rsID (optional — assigned from dbSNP155 during harmonization if absent) |
+| `RSID` | rsID (optional). Only used for indels: SNPs get theirs from dbSNP 155, by position |
 | `EA` | Effect allele |
 | `NEA` | Non-effect allele |
 | `EAF` | Effect allele frequency |
 | `BETA` | Effect size estimate |
 | `SE` | Standard error |
-| `P` | P-value |
-| `N` | Total sample size |
+| `P` | P-value (optional — calculated from `BETA` and `SE` if absent) |
+| `N` | Total sample size (optional for binary traits with `N_CONTROL`) |
 | `N_CASE` | Case count (binary traits only) |
-| `N_CONTROL` | Control count (binary traits only) |
+| `N_CONTROL` | Control count (binary traits only; optional if there's an `N`) |
+
+### Harmonization
+
+`MUNGE_SUMSTATS` uses [MungeSumstats](https://bioconductor.org/packages/MungeSumstats) with the GRCh38 genome and dbSNP 155, which are both in its container. The output has the reference allele as `NEA`. If `EA` is the reference allele, the alleles are swapped, along with `BETA`, `Z`, and `EAF`.
+
+These are removed, and `filter_stats` has the count after each step:
+
+1. **Basic check:** rows without usable values, and chromosomes other than 1–22.
+2. **Liftover:** for hg19 files, variants that don't map to one place on the same chromosome and strand.
+3. **Indels:** only with `--keep_indels false`.
+4. **Palindromic SNPs:** A/T and C/G.
+5. **Reference check:** SNPs that aren't in dbSNP 155, or where neither allele is the reference allele.
+6. **Duplicates:** the row with the lowest P is kept. SNPs with several alternate alleles are all kept, with one row for each.
+7. **MAC filter:** set with `--mac`.
+
+**Reverse-strand SNPs aren't corrected.** The reference check removes most of them. If at least 10% of a file's SNPs don't match the genome in either build, the run stops with an error.
+
+**Indels aren't checked.** MungeSumstats can't compare them with the genome or dbSNP, so kept indels aren't normalized, and their alleles aren't swapped. If two cohorts report the same indel differently, the meta-analysis treats it as two variants. To remove indels, use `--keep_indels false`.
 
 ### Reference files
 
@@ -234,11 +259,9 @@ Every population in the samplesheet needs a `population_vcf` and an `ldsc_refere
 
 | Parameter | Description |
 |-----------|-------------|
-| `params.fasta` | GRCh38 reference genome FASTA |
-| `params.dbsnp` | dbSNP VCF for rsID assignment (GCF_000001405.40) |
 | `params.chain` | LiftOver chain file (hg19 → hg38) |
 | `params.gtf` | Ensembl GTF for gene annotation (Manhattan plot labelling) |
-| `params.population_vcf` | Per-population 1000 Genomes VCF (hg38, 30×) for allele frequency inference |
+| `params.population_vcf` | Per-population 1000 Genomes VCF (hg38, 30×) for LD in the locus plots |
 | `params.ldsc_reference` | Per-population Pan-UKBB LD score reference panels |
 | `params.ldcts` | Cell-type LD score file for LDSC-CTS enrichment analysis |
 | `params.ldcts_weights` | LD score weights for LDSC-CTS (HapMap3, no MHC) |
@@ -285,8 +308,7 @@ To turn off an analysis that a profile turns on, set its main parameter to `null
 | `--input` | `null` | Path to samplesheet CSV (required) |
 | `--raw_dir` | `data/raw` | Folder with the summary statistics for samplesheet rows with no `sumstats` path |
 | `--mac` | `50` | Minimum minor allele count filter |
-| `--fasta` | `null` | GRCh38 reference FASTA |
-| `--dbsnp` | `null` | dbSNP VCF |
+| `--keep_indels` | `true` | Keep indels. Set to `false` to remove them |
 | `--chain` | `null` | LiftOver chain file |
 | `--gtf` | `null` | Ensembl GTF file |
 | `--ldcts` | `null` | Cell-type LD scores for LDSC-CTS |
@@ -435,7 +457,7 @@ To measure memory, Nextflow needs `ps` in every image, and tasks fail in images 
 python3 scripts/summarize_resources.py results/pipeline_info
 ```
 
-It compares the memory each process requested with the median, 95th percentile, and maximum it used, and suggests a new request: the 95th percentile plus 25%. It also lists times, data read, and how many attempts were killed. Tasks that are in several traces because of `-resume` are counted once. Add `--tsv <file>` to save the table. Treat the suggestions as a starting point, because of the limits above. `MUNGE_SUMSTATS` has short spikes that `peak_rss` misses, so its suggestion is never below its current request.
+It compares the memory each process requested with the median, 95th percentile, and maximum it used, and suggests a new request: the 95th percentile plus 25%. It also lists times, data read, and how many attempts were killed. Tasks that are in several traces because of `-resume` are counted once. Add `--tsv <file>` to save the table. Treat the suggestions as a starting point, because of the limits above.
 
 ---
 
@@ -453,7 +475,8 @@ A container's tasks run again when its pinned version changes, along with the ta
 
 | Container | Image (pinned in `conf/containers.config`) | Description |
 |-----------|-------|-------------|
-| gwaslab | `ghcr.io/ampregnall/nf-meta-gwas/gwaslab` | GWASLab, bcftools, tabix, plotnine — munging, harmonization, plotting |
+| gwaslab | `ghcr.io/ampregnall/nf-meta-gwas/gwaslab` | GWASLab, bcftools, tabix, plotnine — LDSC, lead variants, plotting |
+| mungesumstats | `ghcr.io/ampregnall/nf-meta-gwas/mungesumstats` | MungeSumstats with GRCh38 and dbSNP 155 — harmonization. About 8 GB |
 | meta-analysis | `ghcr.io/ampregnall/nf-meta-gwas/meta-analysis` | R with tidyverse, arrow, box, HyPrColoc — meta-analysis, fine-mapping, colocalization, FLAMES input prep |
 | magma | `ghcr.io/ampregnall/nf-meta-gwas/magma` | MAGMA v1.10 static binary + pandas |
 | pops | `ghcr.io/ampregnall/nf-meta-gwas/pops` | PoPS pinned to FinucaneLab/pops@76eb86c |

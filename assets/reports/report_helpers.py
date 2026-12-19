@@ -19,7 +19,9 @@ LABELS = {
     "VEP_IMPACT": "Impact", "VEP_VARIANT_CLASS": "Variant class",
     "cohort": "Cohort", "population": "Population",
     "n_initial": "Input", "n_after_basic_check": "After basic check",
-    "n_after_palindromic": "After palindromic", "n_after_status_filter": "After status",
+    "n_after_liftover": "After liftover", "n_after_indels": "After indels",
+    "n_after_palindromic": "After palindromic", "n_after_reference": "After reference check",
+    "n_after_duplicates": "After duplicates",
     "n_after_mac_filter": "After MAC",
 }
 GENE_COLS = {"NEAREST_GENE", "PRIORITIZED_GENE", "VEP_SYMBOL", "eqtl_gene"}

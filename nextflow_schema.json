@@ -27,6 +27,11 @@
                     "minimum": 0,
                     "default": 50,
                     "description": "Keep variants with a minor allele count above this value."
+                },
+                "keep_indels": {
+                    "type": "boolean",
+                    "default": true,
+                    "description": "Keep insertions and deletions. They aren't checked against the genome or dbSNP. Set to false to remove them."
                 }
             },
             "required": [
@@ -37,18 +42,6 @@
             "title": "Reference files",
             "type": "object",
             "properties": {
-                "fasta": {
-                    "type": "string",
-                    "format": "file-path",
-                    "exists": true,
-                    "description": "GRCh38 genome FASTA."
-                },
-                "dbsnp": {
-                    "type": "string",
-                    "format": "file-path",
-                    "exists": true,
-                    "description": "dbSNP VCF for assigning rsIDs."
-                },
                 "chain": {
                     "type": "string",
                     "format": "file-path",
@@ -155,8 +148,6 @@
                 }
             },
             "required": [
-                "fasta",
-                "dbsnp",
                 "chain",
                 "gtf",
                 "population_vcf",
