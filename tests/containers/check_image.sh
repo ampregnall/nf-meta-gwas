@@ -14,6 +14,7 @@ case "$name" in
     pops)          check='pops.py --help' ;;
     flames)        check='FLAMES.py annotate --help && python3 -c "import xgboost, fastparquet, pyliftover"' ;;
     reports)       check='quarto --version && python -c "import pandas, papermill, yaml"' ;;
+    mungesumstats) check='Rscript -e "for (p in c(\"argparse\", \"data.table\", \"MungeSumstats\", \"rtracklayer\", \"BSgenome.Hsapiens.NCBI.GRCh38\", \"SNPlocs.Hsapiens.dbSNP155.GRCh38\")) loadNamespace(p)"' ;;
     *)             echo "Unknown image: $name" >&2; exit 1 ;;
 esac
 
