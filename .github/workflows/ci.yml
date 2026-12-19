@@ -5,6 +5,7 @@ on:
   push:
     branches:
       - main
+  workflow_dispatch:  # also runs the harmonization tests
 
 permissions:
   contents: read
@@ -16,7 +17,7 @@ concurrency:
 env:
   NXF_ANSI_LOG: 'false'
   # What get_image.sh compares with to decide whether to build an image
-  BASE: ${{ github.event_name == 'pull_request' && 'origin/main' || github.event.before }}
+  BASE: ${{ github.event_name == 'push' && github.event.before || 'origin/main' }}
 
 jobs:
   nextflow:
@@ -157,6 +158,9 @@ jobs:
 
   munge-tests:
     name: Harmonization tests
+    # Slow, and needs most of the runner's memory, so only run it by hand: Actions >
+    # CI > Run workflow. Run it after changing munge_sumstats.R or its image.
+    if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 90
     steps:

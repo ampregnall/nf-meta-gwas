@@ -126,7 +126,7 @@ docker run --rm --platform linux/amd64 -v "$PWD:/repo:ro" -w /repo <image> \
   Rscript -e 'testthat::test_dir("tests/munge", stop_on_failure = TRUE)'
 ```
 
-They need about 16 GB of memory.
+They need about 16 GB of memory. CI only runs them when you start it by hand: on GitHub, go to **Actions > CI > Run workflow**. Run them after changing `bin/munge_sumstats.R` or its image.
 
 New modules use static types. See [docs/static-typing.md](docs/static-typing.md).
 
