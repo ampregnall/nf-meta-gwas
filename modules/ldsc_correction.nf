@@ -12,7 +12,8 @@ process LDSC_CORRECTION {
     input:
         tuple(meta: Meta, sumstats: Path)
     output:
-        sumstats_parquet: Tuple<Meta, Path> = tuple(meta, file("*.sumstats.parquet"))
+        // One file per chromosome: <prefix>.chr1.parquet to <prefix>.chr22.parquet
+        sumstats_parquet: Tuple<Meta, Set<Path>> = tuple(meta, files("*.chr*.parquet"))
         sumstats_txt: Tuple<Meta, Path> = tuple(meta, file("*.sumstats.processed.txt.gz"))
         ldsc_h2: Tuple<Meta, Path> = tuple(meta, file("*.ldsc_h2.txt"))
     script:
@@ -32,7 +33,7 @@ process LDSC_CORRECTION {
     stub:
     def prefix = "${meta.phenotype}-${meta.cohort}-${meta.population}"
     """
-    touch ${prefix}.sumstats.parquet ${prefix}.ldsc_h2.txt
+    touch ${prefix}.chr{1..22}.parquet ${prefix}.ldsc_h2.txt
     echo "" | gzip > ${prefix}.sumstats.processed.txt.gz
     """
 }

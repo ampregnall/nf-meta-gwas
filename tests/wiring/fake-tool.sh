@@ -40,7 +40,7 @@ case "$tool" in
         ;;
     ldsc.py)
         out=$(arg --output "$@")
-        touch "$out.sumstats.parquet" "$out.ldsc_h2.txt"
+        touch "$out".chr{1..22}.parquet "$out.ldsc_h2.txt"
         gzip -c < /dev/null > "$out.sumstats.processed.txt.gz"
         ;;
     heritability.py)
