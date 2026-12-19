@@ -250,7 +250,7 @@
                     "type": "string",
                     "format": "file-path",
                     "exists": true,
-                    "description": "CADD v1.6 scores for GRCh38 SNVs (whole_genome_SNVs.tsv.gz), with its .tbi index in the same folder. Added to the VEP results."
+                    "description": "CADD scores for GRCh38 SNVs (whole_genome_SNVs.tsv.gz), with its .tbi index in the same folder. Added to the VEP results."
                 }
             }
         },

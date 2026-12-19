@@ -277,7 +277,7 @@ Every population in the samplesheet needs a `population_vcf` and an `ldsc_refere
 | `params.flameschain` | LiftOver chain file (hg38 → hg19) for FLAMES |
 | `params.eqtl_catalog_path` | Folder of eQTL `.parquet` files for HyPrColoc |
 | `params.vep_cache` | VEP cache folder; its version must match the VEP container |
-| `params.cadd_snvs` | CADD v1.6 scores for GRCh38 SNVs, `whole_genome_SNVs.tsv.gz`, from the [CADD website](https://cadd.gs.washington.edu/download). Keep its `.tbi` index in the same folder. CADD is free for non-commercial use |
+| `params.cadd_snvs` | CADD scores for GRCh38 SNVs, `whole_genome_SNVs.tsv.gz`, from the [CADD website](https://cadd.gs.washington.edu/download). Keep its `.tbi` index, from the same version, in the same folder. FLAMES' own API calls use CADD v1.6, so use v1.6 to get the same scores as those. `-profile voltron` uses v1.7. CADD is free for non-commercial use |
 
 ---
 
