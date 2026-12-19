@@ -36,10 +36,11 @@ def _cohort_label(row):
 def filter_cascade_plot(path):
     df = pd.read_csv(path, sep="\t")
     df["label"] = df.apply(_cohort_label, axis=1)
+    # The main steps only; the report's table has them all
     steps = [
         ("After basic check",   "n_after_basic_check"),
         ("After palindromic",   "n_after_palindromic"),
-        ("After status filter", "n_after_status_filter"),
+        ("After reference check", "n_after_reference"),
         ("After MAC filter",    "n_after_mac_filter"),
     ]
     available = [(label, col) for label, col in steps if col in df.columns]

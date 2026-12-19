@@ -68,12 +68,6 @@ def test_failed_attempts_are_counted_but_not_measured(mod):
     assert row["suggest_gb"] == 16  # 10 GB plus 25%, rounded up to a multiple of 4
 
 
-def test_munge_sumstats_is_never_lowered(mod):
-    rows = mod.summarize([task("1", "MUNGE_SUMSTATS"), task("2", "FLOW:META_ANALYZE")],
-                         {"MUNGE_SUMSTATS": 48, "META_ANALYZE": 48})
-    assert {r["process"]: r["suggest_gb"] for r in rows} == {"MUNGE_SUMSTATS": 48, "META_ANALYZE": 4}
-
-
 def test_requests_come_from_the_module_labels(mod):
     requests = mod.read_requests(REPO)
     assert requests["MUNGE_SUMSTATS"] == 48

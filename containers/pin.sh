@@ -8,7 +8,7 @@ cd "$(dirname "$0")/.."
 config=conf/containers.config
 accept='application/vnd.oci.image.index.v1+json, application/vnd.docker.distribution.manifest.list.v2+json, application/vnd.oci.image.manifest.v1+json, application/vnd.docker.distribution.manifest.v2+json'
 
-for name in gwaslab meta-analysis magma pops flames reports; do
+for name in gwaslab meta-analysis magma pops flames reports mungesumstats; do
     repo="ampregnall/nf-meta-gwas/$name"
     token=$(curl -fsS "https://ghcr.io/token?scope=repository:$repo:pull" | sed -E 's/.*"token":"([^"]+)".*/\1/')
     digest=$(curl -fsSI -H "Authorization: Bearer $token" -H "Accept: $accept" \

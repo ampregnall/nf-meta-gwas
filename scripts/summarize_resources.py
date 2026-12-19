@@ -24,10 +24,6 @@ SIZES = {"B": 1, "KB": 1024, "MB": 1024**2, "GB": 1024**3, "TB": 1024**4}
 SECONDS = {"d": 86400, "h": 3600, "m": 60, "s": 1, "ms": 0.001}
 KILLED = {"137", "138", "139", "140"}  # the exit codes conf/resources.config retries
 
-# peak_rss misses these processes' short spikes, so never suggest less memory.
-# gwaslab can use about 200 GB for a moment.
-HAS_SPIKES = {"MUNGE_SUMSTATS"}
-
 COLUMNS = ["process", "tasks", "killed", "other_failed", "measured", "request_gb", "p50_gb",
            "p95_gb", "max_gb", "suggest_gb", "p50_min", "p95_min", "max_min", "p50_read_gb"]
 
@@ -95,14 +91,11 @@ def read_tasks(paths):
     return list(tasks.values())
 
 
-def suggest(process, request, p95, headroom):
+def suggest(p95, headroom):
     """The p95 plus headroom, rounded up to a multiple of 4 GB."""
     if p95 is None:
         return None
-    gb = max(math.ceil(p95 * (1 + headroom) / 4) * 4, 4)
-    if process in HAS_SPIKES and request is not None:
-        return max(gb, request)
-    return gb
+    return max(math.ceil(p95 * (1 + headroom) / 4) * 4, 4)
 
 
 def summarize(tasks, requests, headroom=0.25):
@@ -122,7 +115,7 @@ def summarize(tasks, requests, headroom=0.25):
         request = requests.get(process)
         p95 = percentile(gb, 95)
         values = [process, len(done), len(killed), len(failed) - len(killed), len(gb), request,
-                  percentile(gb, 50), p95, max(gb, default=None), suggest(process, request, p95, headroom),
+                  percentile(gb, 50), p95, max(gb, default=None), suggest(p95, headroom),
                   percentile(minutes, 50), percentile(minutes, 95), max(minutes, default=None),
                   percentile(read, 50)]
         rows.append(dict(zip(COLUMNS, values)))
@@ -152,8 +145,7 @@ def main():
     for row in table:
         print("  ".join([row[0].ljust(widths[0])] + [v.rjust(w) for v, w in zip(row[1:], widths[1:])]))
     print("\nsuggest_gb is a starting point, not a safe limit: peak_rss can miss short spikes, and can\n"
-          "count shared memory more than once. Suggestions for {} never go below the\n"
-          "current request. See \"Run reports\" in the README.".format(", ".join(sorted(HAS_SPIKES))))
+          "count shared memory more than once. See \"Run reports\" in the README.")
     if args.tsv:
         with open(args.tsv, "w", newline="") as f:
             csv.writer(f, delimiter="\t", lineterminator="\n").writerows(table)

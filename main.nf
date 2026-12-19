@@ -38,10 +38,9 @@ params {
     input: String?
     raw_dir: String = 'data/raw'
     mac: Integer = 50
+    keep_indels: Boolean = true
 
     // Reference files
-    fasta: String?
-    dbsnp: String?
     chain: String?
     gtf: String?
     population_vcf: Map<String, String> = [:]
@@ -95,7 +94,7 @@ workflow {
 
     def samples = samplesheetToList(params.input, "${projectDir}/assets/schema_input.json")
 
-    // Harmonization and LDSC need references for each population in the samplesheet
+    // LDSC and the locus plots need references for each population in the samplesheet
     def populations = samples.collect { row -> row[2] }.unique().sort()
     [population_vcf: params.population_vcf, ldsc_reference: params.ldsc_reference].each { name, refs ->
         def missing = populations.findAll { pop -> !refs[pop] }

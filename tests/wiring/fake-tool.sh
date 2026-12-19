@@ -33,7 +33,7 @@ arg() {
 }
 
 case "$tool" in
-    munge_sumstats.py)
+    munge_sumstats.R)
         out=$(arg --output "$@")
         touch "$out.filter_stats.txt"
         gzip -c < /dev/null > "$out.sumstats.munged.txt.gz"

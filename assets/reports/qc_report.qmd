@@ -58,7 +58,8 @@ show(tiles([
     (len(fs), "Input GWAS"),
 ]))
 show(table(fs, ["cohort", "population", "n_initial", "n_after_basic_check",
-                "n_after_palindromic", "n_after_status_filter", "n_after_mac_filter"], search=False))
+                "n_after_liftover", "n_after_indels", "n_after_palindromic", "n_after_reference",
+                "n_after_duplicates", "n_after_mac_filter"], search=False))
 ```
 
 ### LD score regression
