@@ -11,6 +11,8 @@ abstract: >-
 authors:
   - family-names: Pregnall
     given-names: Andrew
+    orcid: https://orcid.org/0000-0001-9629-0636
+license: MIT
 repository-code: https://github.com/ampregnall/nf-meta-gwas
 keywords:
   - GWAS

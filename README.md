@@ -485,3 +485,9 @@ If you use nf-meta-gwas, please also cite the tools below that your run used, an
 - **VEP** — McLaren, W. et al. (2016). The Ensembl Variant Effect Predictor. *Genome Biology*, 17, 122. https://doi.org/10.1186/s13059-016-0974-4
 - **CADD v1.7** — Schubach, M. et al. (2024). CADD v1.7: using protein language models, regulatory CNNs and other nucleotide-level scores to improve genome-wide variant predictions. *Nucleic Acids Research*, 52, D1143–D1154. https://doi.org/10.1093/nar/gkad989. For v1.6, cite Rentzsch, P. et al. (2021), https://doi.org/10.1186/s13073-021-00835-9
 - **HyPrColoc** — Foley, C.N. et al. (2021). A fast and efficient colocalization algorithm for identifying shared genetic risk factors across multiple traits. *Nature Communications*, 12, 764. https://doi.org/10.1038/s41467-020-20885-8
+
+---
+
+## License
+
+The code in this repository is available under the [MIT License](LICENSE). This doesn't cover the tools and data that the pipeline uses, which have their own terms. That includes the MAGMA program in `containers/magma`. CADD scores are only free for non-commercial use.
