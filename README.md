@@ -6,93 +6,67 @@ A Nextflow pipeline for multi-population GWAS summary statistics processing, met
 
 **nf-meta-gwas** takes raw GWAS summary statistics from one or more cohorts and populations, harmonises them to a common reference genome (GRCh38), performs LD-score regression (LDSC) intercept correction for genomic inflation, and runs fixed-effects inverse-variance weighted (IVW) meta-analysis within and across populations.
 
-Downstream modules cover the full post-GWAS functional interpretation workflow:
+Downstream steps interpret the results:
 
-- **Visualisation** — Manhattan and QQ plots for every input GWAS and meta-analysis result, with ggplot-style styling, per-chromosome significance colouring, and nearest-gene annotation for genome-wide significant loci
-- **Lead variant extraction** — genome-wide significant loci identified and aggregated across populations
-- **ABF fine-mapping** — Approximate Bayes Factor 99% credible sets per locus
-- **Gene prioritisation** — MAGMA gene-level analysis, MAGMA tissue expression analysis (GTEx v8), PoPS polygenic priority scores, and FLAMES integrative gene scoring
-- **Heritability estimation** — SNP heritability on meta-analysis summary statistics
-- **Tissue/cell type enrichment** — LDSC-CTS partitioned heritability
+- **Plots:** Manhattan and QQ plots for every input GWAS and meta-analysis, and a regional plot for each significant locus
+- **Lead variants:** genome-wide significant loci in each meta-analysis, combined across populations
+- **Fine-mapping:** 99% credible sets from approximate Bayes factors (ABF)
+- **Heritability:** SNP heritability for each population's meta-analysis (LDSC)
+- **Tissue and cell type enrichment:** LDSC-CTS partitioned heritability
+- **Gene prioritization** (optional): MAGMA gene and GTEx v8 tissue analysis, PoPS, and FLAMES
+- **Variant annotation** (optional): VEP consequences and CADD scores for credible set variants
+- **Colocalization** (optional): HyPrColoc with eQTL data
+- **Reports:** a QC report and a results report (HTML) for each phenotype
 
-The pipeline is written in [Nextflow](https://www.nextflow.io/) and uses containers to ensure reproducibility, with [Apptainer](https://apptainer.org/) on HPC clusters. All compute-intensive steps are designed to run on an HPC cluster via the LSF scheduler.
+The pipeline is written in [Nextflow](https://www.nextflow.io/), and every step runs in a container. It's designed for HPC clusters, and has a ready-made profile for Voltron (LSF, with [Apptainer](https://apptainer.org/)). See [Execution profiles](#execution-profiles) for other systems.
 
 ### Citation
 
-nf-meta-gwas is currently in active development and has not yet been formally published. If you use this pipeline in your research, please cite the GitHub repository:
+If you use this pipeline in your research, please cite it. [CITATION.cff](CITATION.cff) has the details, and GitHub's **Cite this repository** button gives them as APA or BibTeX:
 
-> Pregnall, A. (2025). *nf-meta-gwas*. GitHub. https://github.com/ampregnall/nf-meta-gwas
+> Pregnall, A. (2026). *nf-meta-gwas*. GitHub. https://github.com/ampregnall/nf-meta-gwas
+
+Please also cite the [tools and data that it uses](#references).
 
 ---
 
 ## Pipeline overview
 
+```mermaid
+flowchart TD
+    input[Summary statistics<br>one file per cohort and population] --> munge[MUNGE_SUMSTATS<br>liftover, QC, GRCh38 and dbSNP 155 check]
+    munge --> ldsc[LDSC_CORRECTION<br>corrects SE, Z and P if the intercept is above 1]
+    munge --> inputqc[PLOT_INPUT_GWAS, QC_INPUT_GWAS]
+    ldsc --> meta[META_ANALYZE<br>fixed-effects IVW, within and across populations]
+    meta --> metaqc[PLOT_META_GWAS, QC_META_GWAS]
+    meta --> h2[HERITABILITY]
+    meta --> enrichment[TISSUE_ENRICHMENT]
+    meta --> lead[EXTRACT_LEAD_VARIANTS]
+    lead --> locusplot[LOCUS_PLOT]
+    lead --> abf[ABF_FINEMAPPING<br>99% credible sets]
+    lead --> loci[ANNOTATE_LOCI<br>one prioritized gene per locus]
+    abf --> loci
+
+    subgraph optional [Optional]
+        magma[MAGMA_GENE, MAGMA_TISSUE] --> pops[POPS]
+        vep[VEP<br>with CADD]
+        coloc[HYPRCOLOC]
+        flames[FLAMES]
+        magma --> flames
+        pops --> flames
+        vep --> flames
+    end
+
+    meta --> magma
+    meta --> coloc
+    lead --> coloc
+    abf --> vep
+    abf --> flames
+    flames --> loci
+    loci --> report[RENDER_REPORT<br>QC and results reports]
 ```
-Raw summary statistics (per cohort × population)
-        │
-        ▼
-┌─────────────────────────────────────────────────────────────┐
-│  MUNGE_SUMSTATS                                             │
-│  • Build inference and liftover to GRCh38 (if needed)       │
-│  • Basic QC, and removal of palindromic SNPs                │
-│  • Check SNPs against GRCh38 and dbSNP 155 (MungeSumstats)  │
-│  • Remove duplicates                                        │
-│  • MAC filter                                               │
-└─────────────────────────────────────────────────────────────┘
-        │
-        ├──────────────────────────────────────────────────────────►  PLOT_INPUT_GWAS
-        │                                                              Manhattan + QQ per input GWAS
-        ▼
-┌─────────────────────────────────────────────────────────────┐
-│  LDSC_CORRECTION                                            │
-│  • Filter to HapMap3 SNPs                                   │
-│  • Estimate h² and LDSC intercept                           │
-│  • Correct SE/Z/P if intercept > 1                          │
-│  • Export per-cohort h² results                             │
-└─────────────────────────────────────────────────────────────┘
-        │
-        ▼
-┌─────────────────────────────────────────────────────────────┐
-│  META_ANALYZE (per chromosome)                              │
-│  • Fixed-effects IVW meta-analysis                          │
-│  • Within-population and across-population                  │
-│  • Cochran's Q heterogeneity statistics                     │
-│  • MLOG10P computed natively from Z (handles underflow)     │
-└─────────────────────────────────────────────────────────────┘
-        │
-        ├──────────────┬──────────────┬──────────────┬──────────────────────────────┐
-        ▼              ▼              ▼              ▼                              ▼
-┌──────────────┐ ┌──────────┐ ┌──────────────┐ ┌─────────────────┐   ┌────────────────────┐
-│ EXTRACT_LEAD │ │HERITABI- │ │ TISSUE_      │ │ PLOT_META_GWAS  │   │ PREPARE_MAGMA_INPUT│
-│ _VARIANTS    │ │LITY      │ │ ENRICHMENT   │ │ Manhattan + QQ  │   │ → MAGMA_GENE       │
-│ • GWS loci   │ │ • LDSC   │ │ • LDSC-CTS   │ │ per meta result │   │   ├─ MAGMA_TISSUE  │
-│ • nearest    │ │   h² on  │ │ • tissue and │ │                 │   │   │  (GTEx v8)      │
-│   gene       │ │   meta   │ │   cell type  │ └─────────────────┘   │   └─ POPS          │
-└──────┬───────┘ └──────────┘ └──────────────┘                       └────────┬───────────┘
-       │                                                                        │
-       ▼                                                                        │
-┌─────────────────────────────────────────────────────────────┐                │
-│  ABF_FINEMAPPING  (GWS loci only)                           │                │
-│  • 99% ABF credible sets per locus                          │                │
-│  • SNPID format: CHR:POS:NEA:EA                             │                │
-└──────────────────────────┬──────────────────────────────────┘                │
-                           │                                                    │
-                           ▼                                                    │
-┌─────────────────────────────────────────────────────────────┐                │
-│  PREPARE_FLAMES_INPUTS                                      │                │
-│  • Per-locus credset files                                  │                │
-│  • Genomic locus file (±500 kb windows)                     │                │
-│  • FLAMES index file (relative paths)                       │                │
-└──────────────────────────┬──────────────────────────────────┘                │
-                           │◄──────────────────────────────────────────────────┘
-                           │  (join: MAGMA genes.out, MAGMA gsa.out, PoPS preds, VEP + CADD)
-                           ▼
-┌─────────────────────────────────────────────────────────────┐
-│  FLAMES                                                     │
-│  • Annotate loci with SNP-to-gene evidence, MAGMA-Z, PoPS  │
-│  • Score loci with XGBoost + PoPS model                     │
-└─────────────────────────────────────────────────────────────┘
-```
+
+Small steps that only collect or reformat files aren't shown. The reports also use the plots, QC results, credible sets, VEP annotations, and colocalization results.
 
 ---
 
@@ -116,11 +90,11 @@ cd nf-meta-gwas
 
 # Run on the Voltron HPC cluster
 nextflow run main.nf \
-  --input assets/samplesheet.csv \
+  --input samplesheet.csv \
   -profile voltron
 ```
 
-For other systems, see [Execution profiles](#execution-profiles).
+See [Samplesheet](#samplesheet) for the format. For other systems, see [Execution profiles](#execution-profiles).
 
 ### Test the workflow wiring
 
@@ -133,6 +107,8 @@ nextflow run main.nf -stub -profile test
 # Optional modules off
 nextflow run main.nf -stub -profile test -params-file tests/stub/core.json
 ```
+
+This checks how the processes connect, not the analysis results. The `test` profile runs locally and doesn't publish outputs or reports. Always use it with `-stub`, and don't combine it with `voltron`.
 
 To also check that every phenotype gets its reports and nothing is published, run `tests/stub/check.sh`. To check where every result is published, run `tests/stub/check_outputs.sh`, which publishes stub files to a temporary folder. To check the samplesheet rules, and that each row uses the right file, run `tests/stub/check_samplesheet.sh`. If you add, rename, or move an output on purpose, update `tests/stub/expected_outputs_*.txt`. To check that each meta-analysis task gets its chromosome from the right cohorts, run `tests/stub/check_chromosomes.sh`. To check the run reports, run `tests/stub/check_reports.sh`. CI runs lint, these checks, the parameter checks, and the tests below on every pull request.
 
@@ -150,8 +126,7 @@ docker run --rm --platform linux/amd64 -v "$PWD:/repo:ro" -w /repo <image> \
   Rscript -e 'testthat::test_dir("tests/munge", stop_on_failure = TRUE)'
 ```
 
-
-This checks how the processes connect, not the analysis results. The `test` profile runs locally and doesn't publish outputs or reports. Always use it with `-stub`, and don't combine it with `voltron`.
+They need about 16 GB of memory.
 
 New modules use static types. See [docs/static-typing.md](docs/static-typing.md).
 
@@ -255,7 +230,7 @@ These are removed, and `filter_stats` has the count after each step:
 
 Set these in a profile or params file, or on the command line. `-profile voltron` sets them all in `conf/voltron.config`, and turns on MAGMA, PoPS, FLAMES, and VEP. For another system, copy that file, change its paths and executor settings, and add it as a profile in `nextflow.config`.
 
-Every population in the samplesheet needs a `population_vcf` and an `ldsc_reference` value.
+Every population in the samplesheet needs a `population_vcf` and an `ldsc_reference` value. The `voltron` profile has no `population_vcf` for `mid`, so runs with `mid` cohorts stop unless you add one.
 
 | Parameter | Description |
 |-----------|-------------|
@@ -369,13 +344,17 @@ results/
 
 ### Key output formats
 
-**Manhattan plots** — ggplot-style (`theme_classic`), 8×5 inches, 300 dpi, PNG and PDF. Odd chromosomes: `#045ea7`; even chromosomes: `#82afd3`; chromosomes with ≥1 genome-wide significant variant: `#990000`. The most significant GWS variant per chromosome is annotated with the nearest Ensembl gene name. No annotations are added when no variants reach the genome-wide significance threshold (5×10⁻⁸). `-log₁₀(p)` is computed natively from BETA/SE using the log-scale survival function to handle p-value underflow.
+**Manhattan plots** — 12×5.5 inches, 200 dpi, PNG and PDF. Chromosomes alternate between dark and light blue, and only genome-wide significant variants (P < 5×10⁻⁸) are red. The most significant variant on each chromosome with a hit is labeled with the nearest gene.
 
-**QQ plots** — ggplot-style, observed vs expected `-log₁₀(p)`. Points below `-log₁₀(p) = 1` are downsampled to 5% for plotting efficiency while preserving correct expected quantiles.
+**QQ plots** — observed and expected `-log₁₀(p)`. Only 5% of the points below `-log₁₀(p) = 1` are drawn, at their correct expected values, to keep the files small.
 
-**Meta-analysis output** (`results/meta-analysis/`) columns: `SNPID`, `CHR`, `POS`, `rsID`, `EA`, `NEA`, `BETA`, `SE`, `P`, `Z`, `MLOG10P`, `EAF`, `N_CONTRIBUTIONS`, `N` (+ `N_CASE`, `N_CONTROL` for binary traits), `Q`, `Q_DF`, `Q_PVAL`, `I2`, `MAF`. The `MLOG10P` column is computed natively from the Z-score using `pnorm(|Z|, lower.tail=FALSE, log.p=TRUE)` to avoid floating-point underflow for highly significant loci.
+**Meta-analysis output** (`meta-analysis/`) columns: `SNPID`, `CHR`, `POS`, `rsID`, `EA`, `NEA`, `BETA`, `SE`, `P`, `Z`, `EAF`, `N_CONTRIBUTIONS`, `N_CASE` and `N_CONTROL` (binary traits only), `N`, `Q`, `Q_DF`, `Q_PVAL`, `I2`, `MLOG10P`, `MAF`. `MLOG10P` is calculated from `Z` on the log scale, so it's still correct when `P` rounds down to 0.
 
-**`lead.variants.txt`** — genome-wide significant loci annotated with nearest gene (gwaslab format)
+**`lead.variants.txt`** — genome-wide significant lead variants, with the nearest gene (gwaslab format)
+
+**`locus_summary.txt`** — the lead variants from every population, grouped into loci
+
+**`locus_annotated.txt`** — the same loci with `NEAREST_GENE`, `PRIORITIZED_GENE`, `PRIORITIZATION_METHOD` (`FLAMES` or `NEAREST_GENE`), `FLAMES_SCORE`, and `FLAMES_POPULATION`. The prioritized gene is from FLAMES if it has a confident prediction, using the across-population result first. Otherwise, it's the nearest gene
 
 **`credset.txt`** columns: `SNPID` (CHR:POS:NEA:EA), `rsID`, `LOCUS`, `CHR`, `POS`, `EA`, `NEA`, `BETA`, `SE`, `NEAREST_GENE`, `BF`, `BF_PIP`
 
@@ -387,7 +366,7 @@ results/
 
 **`flames-scores/`** — final FLAMES XGBoost gene prioritisation scores per locus
 
-> **Note:** Heritability results are only produced for per-population meta-analysis results. The across-population (`all`) meta uses EUR LD panels by default; update `params.ldsc_reference.all` in your profile as appropriate for your study.
+> **Note — LD references:** Heritability is only estimated for each population's meta-analysis, not for the across-population (`all`) one. Tissue enrichment runs on all of them, but uses the same LD scores (`ldbaseline`, `ldcts`, and `ldcts_weights`) for every population. MAGMA also uses one reference, `magma_bfile`.
 
 > **Note — optional analyses:** MAGMA, PoPS, FLAMES, HyPrColoc, and VEP only run when their main parameters are set (see [Parameters](#parameters)). The `voltron` profile turns on all of them except HyPrColoc.
 
@@ -440,7 +419,7 @@ process.resourceLimits = [cpus: 8, memory: 32.GB]
 Run reports are a trace file, an execution report, and a timeline. `voltron` always saves them. For other profiles, add `reports`:
 
 ```bash
-nextflow run main.nf --input assets/samplesheet.csv -profile docker,reports
+nextflow run main.nf --input samplesheet.csv -profile docker,reports
 ```
 
 They're saved in `pipeline_info/` in the output folder (`results/`, or the folder you set with `-output-dir`). Filenames include a timestamp, so later runs, including `-resume`, don't replace them. With `-resume`, cached tasks are listed with the values from the run that created them.
@@ -492,30 +471,23 @@ A container's tasks run again when its pinned version changes, along with the ta
 
 ## References
 
-If you use nf-meta-gwas, please also cite the following tools:
+If you use nf-meta-gwas, please also cite the tools below that your run used, and your reference data:
 
-- **GWASLab** — He, Y. et al. (2023). GWASLab: a Python package for processing and visualizing GWAS summary statistics. *Preprint*. https://doi.org/10.1101/2023.01.15.524141
+- **Nextflow** — Di Tommaso, P. et al. (2017). Nextflow enables reproducible computational workflows. *Nature Biotechnology*, 35, 316–319. https://doi.org/10.1038/nbt.3820
+- **MungeSumstats** — Murphy, A.E. et al. (2021). MungeSumstats: a Bioconductor package for the standardization and quality control of many GWAS summary statistics. *Bioinformatics*, 37, 4593–4596. https://doi.org/10.1093/bioinformatics/btab665
+- **GWASLab** — He, Y. et al. (2023). GWASLab: a Python package for processing and visualizing GWAS summary statistics. *Jxiv* (preprint). https://doi.org/10.51094/jxiv.370
 - **LDSC** — Bulik-Sullivan, B. et al. (2015). LD Score regression distinguishes confounding from polygenicity in genome-wide association studies. *Nature Genetics*, 47, 291–295. https://doi.org/10.1038/ng.3211
+- **LDSC-CTS** — Finucane, H.K. et al. (2018). Heritability enrichment of specifically expressed genes identifies disease-relevant tissues and cell types. *Nature Genetics*, 50, 621–629. https://doi.org/10.1038/s41588-018-0081-4
+- **Approximate Bayes factors** — Wakefield, J. (2009). Bayes factors for genome-wide association studies: comparison with P-values. *Genetic Epidemiology*, 33, 79–86. https://doi.org/10.1002/gepi.20359
 - **MAGMA** — de Leeuw, C.A. et al. (2015). MAGMA: Generalized gene-set analysis of GWAS data. *PLOS Computational Biology*, 11, e1004219. https://doi.org/10.1371/journal.pcbi.1004219
 - **PoPS** — Weeks, E.M. et al. (2023). Leveraging polygenic enrichments of gene features to predict genes underlying complex traits and diseases. *Nature Genetics*, 55, 1267–1276. https://doi.org/10.1038/s41588-023-01443-6
-- **FLAMES** — Ulirsch, J.C. et al. (2021). Interrogation of human hematopoiesis at single-cell and single-variant resolution. *Nature Genetics*, 51, 683–693. https://doi.org/10.1038/s41588-019-0362-6
+- **FLAMES** — Schipper, M. et al. (2025). Prioritizing effector genes at trait-associated loci using multimodal evidence. *Nature Genetics*, 57, 323–333. https://doi.org/10.1038/s41588-025-02084-7
+- **VEP** — McLaren, W. et al. (2016). The Ensembl Variant Effect Predictor. *Genome Biology*, 17, 122. https://doi.org/10.1186/s13059-016-0974-4
+- **CADD v1.7** — Schubach, M. et al. (2024). CADD v1.7: using protein language models, regulatory CNNs and other nucleotide-level scores to improve genome-wide variant predictions. *Nucleic Acids Research*, 52, D1143–D1154. https://doi.org/10.1093/nar/gkad989. For v1.6, cite Rentzsch, P. et al. (2021), https://doi.org/10.1186/s13073-021-00835-9
 - **HyPrColoc** — Foley, C.N. et al. (2021). A fast and efficient colocalization algorithm for identifying shared genetic risk factors across multiple traits. *Nature Communications*, 12, 764. https://doi.org/10.1038/s41467-020-20885-8
 
 ---
 
-## To-do
+## License
 
-- [x] Munge and harmonize summary statistics
-- [x] LDSC intercept correction
-- [x] Fixed-effects IVW meta-analysis (within- and across-population)
-- [x] Lead variant extraction
-- [x] Manhattan and QQ plots for all input and meta-analysis GWAS
-- [x] SNP heritability estimation on meta-analysis summary statistics
-- [x] ABF credible set fine-mapping
-- [x] Tissue and cell type enrichment analysis with LDSC-CTS
-- [x] MAGMA gene-level and tissue expression analysis
-- [x] PoPS polygenic priority scores
-- [x] FLAMES integrative gene prioritisation
-- [ ] eQTL and pQTL colocalization with HyPrColoc
-- [ ] Nextflow pipeline tests
-- [ ] Summary reports of all results
+The code in this repository is available under the [MIT License](LICENSE). This doesn't cover the tools and data that the pipeline uses, which have their own terms. That includes the MAGMA program in `containers/magma`. CADD scores are only free for non-commercial use.

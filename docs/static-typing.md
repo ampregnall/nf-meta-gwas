@@ -27,7 +27,7 @@ Types with a `Map` add little. With records, lint catches misspelled fields, so 
 - **Old and typed modules work together.** A typed module can be used from the old-style `main.nf`, including its named outputs (`.out.name`).
 - **Maps and records match.** Maps and records with the same values are equal, and match in `join` and `groupTuple`.
 - **Switching `meta` to records didn't rerun anything.** All 209 stub tasks were reused.
-- **Converting a module reruns its tasks, and then the tasks that use their results.** Converting `PREPARE_VEP_INPUT` reran 10 of the 209 stub tasks: 3 of its own and 7 after it. Don't convert `MUNGE_SUMSTATS` or other early modules unless they need to rerun anyway.
+- **Converting a module reruns its tasks, and then the tasks that use their results.** Converting `PREPARE_VEP_INPUT` reran 10 of the 209 stub tasks: 3 of its own and 7 after it.
 - **You may see `expected a Record but got a Map` when resuming.** Tasks saved before the switch still return a `Map`. The stub run still worked, and a clean run had no warnings.
 
 ## Converting a module

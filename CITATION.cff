@@ -1,0 +1,22 @@
+cff-version: 1.2.0
+message: If you use this pipeline, please cite it using these details.
+type: software
+title: nf-meta-gwas
+abstract: >-
+  A Nextflow pipeline for multi-population GWAS meta-analysis. It harmonizes
+  summary statistics, corrects for inflation with LD score regression, and runs
+  fixed-effects meta-analysis within and across populations, followed by
+  fine-mapping, gene prioritization, heritability, tissue enrichment, and
+  colocalization.
+authors:
+  - family-names: Pregnall
+    given-names: Andrew
+    orcid: https://orcid.org/0000-0001-9629-0636
+license: MIT
+repository-code: https://github.com/ampregnall/nf-meta-gwas
+keywords:
+  - GWAS
+  - meta-analysis
+  - fine-mapping
+  - gene prioritization
+  - Nextflow
