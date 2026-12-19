@@ -12,7 +12,7 @@ case "$name" in
     meta-analysis) check='Rscript -e "for (p in c(\"arrow\", \"vroom\", \"dplyr\", \"tidyr\", \"purrr\", \"glue\", \"box\", \"logger\", \"argparse\", \"hyprcoloc\")) loadNamespace(p)"' ;;
     magma)         check='command -v magma && python3 -c "import pandas"' ;;
     pops)          check='pops.py --help' ;;
-    flames)        check='FLAMES.py annotate --help && python3 -c "import xgboost, fastparquet, pyliftover"' ;;
+    flames)        check='FLAMES.py annotate --help | grep -- --variant_annotations && python3 -c "import xgboost, fastparquet, pyliftover"' ;;
     reports)       check='quarto --version && python -c "import pandas, papermill, yaml"' ;;
     mungesumstats) check='Rscript -e "for (p in c(\"argparse\", \"data.table\", \"MungeSumstats\", \"rtracklayer\", \"BSgenome.Hsapiens.NCBI.GRCh38\", \"SNPlocs.Hsapiens.dbSNP155.GRCh38\")) loadNamespace(p)"' ;;
     *)             echo "Unknown image: $name" >&2; exit 1 ;;
