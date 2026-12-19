@@ -80,12 +80,12 @@ Raw summary statistics (per cohort × population)
                            ▼                                                    │
 ┌─────────────────────────────────────────────────────────────┐                │
 │  PREPARE_FLAMES_INPUTS                                      │                │
-│  • Per-locus credset files (SNPID flipped to CHR:POS:EA:NEA)│                │
+│  • Per-locus credset files                                  │                │
 │  • Genomic locus file (±500 kb windows)                     │                │
 │  • FLAMES index file (relative paths)                       │                │
 └──────────────────────────┬──────────────────────────────────┘                │
                            │◄──────────────────────────────────────────────────┘
-                           │  (join: MAGMA genes.out, MAGMA gsa.out, PoPS preds)
+                           │  (join: MAGMA genes.out, MAGMA gsa.out, PoPS preds, VEP + CADD)
                            ▼
 ┌─────────────────────────────────────────────────────────────┐
 │  FLAMES                                                     │
@@ -277,6 +277,7 @@ Every population in the samplesheet needs a `population_vcf` and an `ldsc_refere
 | `params.flameschain` | LiftOver chain file (hg38 → hg19) for FLAMES |
 | `params.eqtl_catalog_path` | Folder of eQTL `.parquet` files for HyPrColoc |
 | `params.vep_cache` | VEP cache folder; its version must match the VEP container |
+| `params.cadd_snvs` | CADD v1.6 scores for GRCh38 SNVs, `whole_genome_SNVs.tsv.gz`, from the [CADD website](https://cadd.gs.washington.edu/download). Keep its `.tbi` index in the same folder. CADD is free for non-commercial use |
 
 ---
 
@@ -297,11 +298,11 @@ Optional analyses run when their main parameter is set:
 | Analysis | Main parameter | Also required |
 |----------|----------------|---------------|
 | MAGMA and PoPS | `magma_bfile` | The other `magma_*` parameters, `pops_gene_annot`, `pops_feature_prefix`, and `pops_control_features` |
-| FLAMES | `flames_annotation_data` | `flameschain`, MAGMA, and PoPS |
+| FLAMES | `flames_annotation_data` | `flameschain`, MAGMA, PoPS, `vep_cache`, and `cadd_snvs` |
 | HyPrColoc | `eqtl_catalog_path` | – |
 | VEP | `vep_cache` | – |
 
-To turn off an analysis that a profile turns on, set its main parameter to `null` in a JSON params file, such as `{"vep_cache": null}`, and pass the file with `-params-file`. If you turn off MAGMA and PoPS, turn off FLAMES too.
+To turn off an analysis that a profile turns on, set its main parameter to `null` in a JSON params file, such as `{"vep_cache": null}`, and pass the file with `-params-file`. If you turn off MAGMA and PoPS, or VEP, turn off FLAMES too.
 
 | Parameter | Default | Description |
 |-----------|---------|-------------|
@@ -325,6 +326,7 @@ To turn off an analysis that a profile turns on, set its main parameter to `null
 | `--flameschain` | `null` | LiftOver chain file (hg38 → hg19) |
 | `--eqtl_catalog_path` | `null` | eQTL folder for HyPrColoc |
 | `--vep_cache` | `null` | VEP cache folder |
+| `--cadd_snvs` | `null` | CADD scores for GRCh38 SNVs |
 | `--validate_params` | `true` | Check parameters at startup |
 
 ---
@@ -380,6 +382,8 @@ results/
 **`{phenotype}-{population}-pops.preds`** — per-gene PoPS scores
 
 **`FLAMES_annotated_{locus}.txt`** — per-locus SNP-to-gene annotation table incorporating MAGMA-Z, PoPS scores, and functional evidence
+
+**`flames-annotate/annotate.log`** and **`annotated.{id}.index.txt`** — how many variants FLAMES couldn't annotate. FLAMES gets VEP and CADD results from the `VEP` step, and makes no API calls. If a variant isn't in those results, its locus is still scored, but the variant doesn't count towards VEP or CADD. The log lists these variants for each locus, with their total PIP, and the index file has the counts: `n_variants`, `n_not_annotated`, and `n_without_CADD`. Indels never have a CADD score, because `cadd_snvs` only covers SNVs. FLAMES only stops if no variant matches at all, which means the files don't belong together.
 
 **`flames-scores/`** — final FLAMES XGBoost gene prioritisation scores per locus
 
@@ -480,7 +484,7 @@ A container's tasks run again when its pinned version changes, along with the ta
 | meta-analysis | `ghcr.io/ampregnall/nf-meta-gwas/meta-analysis` | R with tidyverse, arrow, box, HyPrColoc — meta-analysis, fine-mapping, colocalization, FLAMES input prep |
 | magma | `ghcr.io/ampregnall/nf-meta-gwas/magma` | MAGMA v1.10 static binary + pandas |
 | pops | `ghcr.io/ampregnall/nf-meta-gwas/pops` | PoPS pinned to FinucaneLab/pops@76eb86c |
-| flames | `ghcr.io/ampregnall/nf-meta-gwas/flames` | FLAMES pinned to ampregnall/FLAMES@7fc943c |
+| flames | `ghcr.io/ampregnall/nf-meta-gwas/flames` | FLAMES pinned to ampregnall/FLAMES@b00cde1 |
 | reports | `ghcr.io/ampregnall/nf-meta-gwas/reports` | Quarto — HTML reports |
 | VEP | `ensemblorg/ensembl-vep:release_113.4` | Not built here. Must match the release in `params.vep_cache` |
 

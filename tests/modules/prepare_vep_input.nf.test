@@ -20,12 +20,12 @@ nextflow_process {
             assert process.out.vep_input.size() == 1
             assert process.out.vep_input[0][0] == [phenotype: 'T1', population: 'eur']
             def out = Result.one(process.out.vep_input[0][1])
-            assert out.fileName.toString() == 'T1-eur.vep_input.vep'
-            // ANNOTATE_CREDSET_VEP joins on the last column, SNPID
-            assert Result.lines(out).sort() == [
-                ['10', '20000500', '20000500', 'A/G', '+', '10:20000500:A:G'].join('\t'),
-                ['2', '20000500', '20000500', 'A/G', '+', '2:20000500:A:G'].join('\t'),
-                ['2', '20010500', '20010500', 'A/G', '+', '2:20010500:A:G'].join('\t')
+            assert out.fileName.toString() == 'T1-eur.vep_input.vcf'
+            // FLAMES and ANNOTATE_CREDSET_VEP find variants by ID. NEA is the reference allele.
+            assert Result.lines(out).findAll { !it.startsWith('#') } == [
+                ['2', '20000500', '2:20000500:A:G', 'A', 'G', '.', '.', '.'].join('\t'),
+                ['2', '20010500', '2:20010500:A:G', 'A', 'G', '.', '.', '.'].join('\t'),
+                ['10', '20000500', '10:20000500:A:G', 'A', 'G', '.', '.', '.'].join('\t')
             ]
         }
     }

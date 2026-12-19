@@ -26,11 +26,12 @@ args <- parser$parse_args()
 
 credset <- vroom(args$credset, show_col_types = FALSE, col_types = list(LOCUS = col_character()))
 
-# FLAMES requires CHR:POS:EA:NEA — the reverse of our pipeline convention.
+# Keep the same allele order as the VEP results. FLAMES checks its own reference
+# data with the alleles in both orders.
 # Without format(), R writes some positions like 2e+07.
 credset <- credset |>
   mutate(SNPID_FLAMES = glue(
-    "{CHR}:{format(POS, scientific = FALSE, trim = TRUE)}:{EA}:{NEA}"
+    "{CHR}:{format(POS, scientific = FALSE, trim = TRUE)}:{NEA}:{EA}"
   ))
 
 # Derive ordered loci from the LOCUS column (format: "{chr}:{lead_pos}")

@@ -15,19 +15,27 @@ process VEP {
     output:
         vep_annotation: Tuple<Meta, Path> = tuple(meta, file("*.vep_annotation.tab"))
 
+    // Each variant has a row for every transcript, because FLAMES needs the
+    // consequences for every gene. PICK marks the row for the reports.
+    // --safe stops the run if the CADD plugin can't load.
     script:
     def prefix = "${meta.phenotype}-${meta.population}"
+    def cadd = params.cadd_snvs ? "--plugin CADD,snv=${params.cadd_snvs}" : ''
     """
     vep \\
         --input_file  ${vep_input} \\
+        --format      vcf \\
         --output_file ${prefix}.vep_annotation.tab \\
         --cache \\
         --offline \\
-        --pick \\
+        --flag_pick \\
+        --safe \\
+        --no_stats \\
         --symbol \\
         --variant_class \\
         --tab \\
-        --fields "Uploaded_variation,SYMBOL,Consequence,IMPACT,VARIANT_CLASS" \\
+        --fields "Uploaded_variation,Gene,SYMBOL,Consequence,IMPACT,VARIANT_CLASS,PICK,CADD_PHRED" \\
+        ${cadd} \\
         --dir         ${params.vep_cache} \\
         --species     homo_sapiens \\
         --assembly    GRCh38 \\
