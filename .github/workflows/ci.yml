@@ -89,13 +89,18 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        image: [gwaslab, meta-analysis, magma, pops, flames, reports]
+        image: [gwaslab, meta-analysis, magma, pops, flames, reports, mungesumstats]
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
           persist-credentials: false
           fetch-depth: 0  # get_image.sh compares with main
+
+      # This image has 7 GB of reference data
+      - name: Free disk space
+        if: matrix.image == 'mungesumstats'
+        run: sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
 
       - name: Get the image
         run: tests/containers/get_image.sh ${{ matrix.image }}

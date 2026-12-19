@@ -14,23 +14,24 @@ image="$repo:latest"
 config=conf/containers.config
 cd "$(dirname "$0")/../.."
 
-pinned=$(grep -oE "$repo@sha256:[0-9a-f]{64}" "$config" | sort -u)
-if [ "$(grep -c . <<< "$pinned")" -ne 1 ]; then
+# A new image has no pinned version until it's published. Use :latest until then.
+pinned=$(grep -oE "$repo@sha256:[0-9a-f]{64}" "$config" | sort -u || true)
+if [ "$(grep -c . <<< "$pinned" || true)" -gt 1 ]; then
     echo "Expected one pinned version of $name in $config" >&2
     exit 1
 fi
 
 # An unknown base (such as a new branch) counts as changed
 if git diff --quiet "$BASE...HEAD" -- "containers/$name"; then
-    echo "Pulling $pinned"
-    docker pull --quiet "$pinned"
-    docker tag "$pinned" "$image"
+    echo "Pulling ${pinned:-$image}"
+    docker pull --quiet "${pinned:-$image}"
+    docker tag "${pinned:-$image}" "$image"
 else
     echo "Building $image"
     docker build --platform linux/amd64 --tag "$image" "containers/$name"
     if [ "${CI:-}" != true ]; then
         echo "$config still uses the pinned version: it's only changed in CI"
-    else
+    elif [ -n "$pinned" ]; then
         sed -i "s|$pinned|$image|" "$config"
     fi
 fi
