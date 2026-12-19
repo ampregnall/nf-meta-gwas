@@ -56,7 +56,7 @@ test_that("round positions are written in full from the meta-analysis to the FLA
   expect_setequal(list.files("credsets", full.names = TRUE), files)
   expect_equal(
     vapply(files, function(f) read(f)$cred1, "", USE.NAMES = FALSE),
-    paste0("2:", full(leads), ":G:A")
+    paste0("2:", full(leads), ":A:G")
   )
 
   index <- read("T-all.index.txt")

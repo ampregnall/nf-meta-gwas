@@ -37,10 +37,10 @@ nextflow_process {
                 ['1', 'credsets/2:20000500.txt', 'flames-annotate/FLAMES_annotated_2:20000500.txt'],
                 ['2', 'credsets/10:20000500.txt', 'flames-annotate/FLAMES_annotated_10:20000500.txt']
             ]
-            // FLAMES needs the alleles in the opposite order
+            // The same IDs as the VEP results
             assert Result.rows(credsets.resolve('2:20000500.txt')).collect { [it.index, it.cred1, it.prob1] } == [
-                ['1', '2:20000500:G:A', '0.7'],
-                ['2', '2:20010500:G:A', '0.3']
+                ['1', '2:20000500:A:G', '0.7'],
+                ['2', '2:20010500:A:G', '0.3']
             ]
         }
     }

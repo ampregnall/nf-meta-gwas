@@ -214,7 +214,7 @@
         "flames_options": {
             "title": "FLAMES (optional)",
             "type": "object",
-            "description": "Runs when flames_annotation_data is set. Also needs MAGMA and PoPS.",
+            "description": "Runs when flames_annotation_data is set. Also needs MAGMA, PoPS, VEP, and CADD.",
             "properties": {
                 "flames_annotation_data": {
                     "type": "string",
@@ -245,6 +245,12 @@
                     "format": "directory-path",
                     "exists": true,
                     "description": "VEP cache folder. Its version must match the VEP container. Turns on VEP."
+                },
+                "cadd_snvs": {
+                    "type": "string",
+                    "format": "file-path",
+                    "exists": true,
+                    "description": "CADD scores for GRCh38 SNVs (whole_genome_SNVs.tsv.gz), with its .tbi index in the same folder. Added to the VEP results."
                 }
             }
         },
@@ -283,7 +289,9 @@
     "dependentRequired": {
         "flames_annotation_data": [
             "magma_bfile",
-            "flameschain"
+            "flameschain",
+            "vep_cache",
+            "cadd_snvs"
         ]
     }
 }

@@ -58,7 +58,8 @@ params {
     pops_num_feature_chunks: Integer = 116
     pops_control_features: String?
 
-    // FLAMES: runs when flames_annotation_data is set; also needs MAGMA and PoPS
+    // FLAMES: runs when flames_annotation_data is set; also needs MAGMA, PoPS,
+    // and VEP with CADD
     flames_annotation_data: String?
     flameschain: String?
 
@@ -67,6 +68,7 @@ params {
 
     // VEP: runs when vep_cache is set
     vep_cache: String?
+    cadd_snvs: String?  // CADD scores for SNVs, with their .tbi index
 
     // Other
     help: String?  // --help, or --help <parameter> for one parameter
@@ -253,6 +255,24 @@ workflow {
     )
 
     // ---------------------------------------------------------------------------
+    // VEP annotation of credible set variants — opt-in (params.vep_cache)
+    // Annotates each credset with one VEP consequence per variant. FLAMES uses the
+    // results for every gene, with the CADD scores (params.cadd_snvs).
+    // ---------------------------------------------------------------------------
+
+    def ch_vep_annotated  = channel.empty()
+    def ch_vep_annotation = channel.empty()
+    def ch_vep_files      = channel.empty()
+    if (params.vep_cache) {
+        ch_vep_prep = PREPARE_VEP_INPUT(ch_abf.credset)
+        ch_vep_annotation = VEP(ch_vep_prep.vep_input).vep_annotation
+        ch_vep_annotated = ANNOTATE_CREDSET_VEP(
+            ch_abf.credset.join(ch_vep_annotation, by: 0)
+        ).annotated_credset
+        ch_vep_files = ch_vep_annotation.mix(ch_vep_annotated)
+    }
+
+    // ---------------------------------------------------------------------------
     // MAGMA / PoPS / FLAMES gene-prioritisation pipeline — opt-in
     //
     // Set params.magma_bfile (and related MAGMA/PoPS params) to enable MAGMA
@@ -266,7 +286,6 @@ workflow {
     def ch_pops_files        = channel.empty()
     def ch_flames_inputs     = channel.empty()
     def ch_flames_files      = channel.empty()
-    def ch_vep_files         = channel.empty()
     def ch_coloc_files       = channel.empty()
 
     if (params.magma_bfile) {
@@ -291,6 +310,7 @@ workflow {
                 .join(ch_pops.pops_preds,      by: 0)
                 .join(ch_magma.genes_out,      by: 0)
                 .join(ch_magma_tissue.gsa_out, by: 0)
+                .join(ch_vep_annotation,       by: 0)
 
             ch_flames = FLAMES(ch_for_flames)
 
@@ -299,22 +319,6 @@ workflow {
             ch_flames_inputs = ch_flames_prep.flames_inputs
                 .map { meta, _credsets, locus, index -> [meta, [locus, index]] }
         }
-    }
-
-
-    // ---------------------------------------------------------------------------
-    // VEP annotation of credible set variants — opt-in (params.vep_cache)
-    // Annotates each credset with the most severe VEP consequence per variant.
-    // ---------------------------------------------------------------------------
-
-    def ch_vep_annotated = channel.empty()
-    if (params.vep_cache) {
-        ch_vep_prep = PREPARE_VEP_INPUT(ch_abf.credset)
-        ch_vep_out  = VEP(ch_vep_prep.vep_input)
-        ch_vep_annotated = ANNOTATE_CREDSET_VEP(
-            ch_abf.credset.join(ch_vep_out.vep_annotation, by: 0)
-        ).annotated_credset
-        ch_vep_files = ch_vep_out.vep_annotation.mix(ch_vep_annotated)
     }
 
     // ---------------------------------------------------------------------------

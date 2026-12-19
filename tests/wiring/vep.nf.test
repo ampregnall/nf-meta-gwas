@@ -14,7 +14,7 @@ nextflow_process {
                 """
                 input[0] = channel.of(tuple(
                     record(phenotype: 'T1', population: 'eur'),
-                    file("${projectDir}/tests/wiring/data/T1-eur.vep_input.vep")
+                    file("${projectDir}/tests/wiring/data/T1-eur.vep_input.vcf")
                 ))
                 """
             }
@@ -27,15 +27,19 @@ nextflow_process {
             assert Result.commands(process.out.vep_annotation[0][1]) == [
                 [
                     'vep',
-                    '--input_file T1-eur.vep_input.vep',
+                    '--input_file T1-eur.vep_input.vcf',
+                    '--format vcf',
                     '--output_file T1-eur.vep_annotation.tab',
                     '--cache',
                     '--offline',
-                    '--pick',
+                    '--flag_pick',
+                    '--safe',
+                    '--no_stats',
                     '--symbol',
                     '--variant_class',
                     '--tab',
-                    '--fields Uploaded_variation,SYMBOL,Consequence,IMPACT,VARIANT_CLASS',
+                    '--fields Uploaded_variation,Gene,SYMBOL,Consequence,IMPACT,VARIANT_CLASS,PICK,CADD_PHRED',
+                    '--plugin CADD,snv=/ref/cadd.tsv.gz',
                     '--dir /ref/vep',
                     '--species homo_sapiens',
                     '--assembly GRCh38',

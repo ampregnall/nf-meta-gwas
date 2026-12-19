@@ -41,6 +41,10 @@ def main():
 
     vep_cols = ["VEP_SYMBOL", "VEP_Consequence", "VEP_IMPACT", "VEP_VARIANT_CLASS"]
 
+    # VEP has a row for every transcript. PICK marks the one to report.
+    if "PICK" in vep.columns:
+        vep = vep[vep["PICK"] == "1"]
+
     if vep.empty or "Uploaded_variation" not in vep.columns:
         for col in vep_cols:
             credset[col] = pd.NA
