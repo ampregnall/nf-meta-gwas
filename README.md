@@ -367,7 +367,7 @@ results/
 
 **`flames-scores/`** — final FLAMES XGBoost gene prioritisation scores per locus
 
-> **Note — LD references:** LDSC and the locus plots only use reference panels from the same population. No panel matches a mix of populations, so the across-population (`all`) results have no heritability or tissue enrichment, and their locus plots have no LD colors. Tissue enrichment is skipped, with a warning, for populations without their own LD scores. The `voltron` profile only has them for `eur`. **MAGMA is the exception:** it uses one panel, `magma_bfile`, for every population.
+> **Note — LD references:** LDSC and the locus plots only use reference panels from the same population. No panel matches a mix of populations, so the across-population (`all`) results have no heritability or tissue enrichment, and their locus plots have no LD colors. Tissue enrichment is skipped, with a warning, for populations without their own LD scores. The `voltron` profile only has them for `eur`. **MAGMA is the exception:** it uses one panel, `magma_bfile`, for every population, so that the across-population results also get MAGMA, PoPS, and FLAMES. On Voltron, it has all 1000 Genomes populations.
 
 > **Note — optional analyses:** MAGMA, PoPS, FLAMES, HyPrColoc, and VEP only run when their main parameters are set (see [Parameters](#parameters)). The `voltron` profile turns on all of them except HyPrColoc.
 
