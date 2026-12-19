@@ -227,7 +227,8 @@ main <- function() {
   data <- count("n_after_duplicates", unique(data, by = c("CHR", "POS", "NEA", "EA")))
 
   data[, MAF := pmin(EAF, 1 - EAF)]
-  data[, MAC := 2 * MAF * (if (args$type == "binary") N_CASE else N)]
+  # Rounded, because 1 - 0.975 is slightly more than 0.025
+  data[, MAC := round(2 * MAF * (if (args$type == "binary") N_CASE else N), 6)]
   data <- count("n_after_mac_filter", data[!is.na(MAC) & MAC > args$mac])
 
   # sprintf, because paste() would write some positions like 2e+07

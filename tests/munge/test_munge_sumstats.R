@@ -41,6 +41,20 @@ munge <- function(data, type = "binary", indels = "keep", mac = 50, overrides = 
   )
 }
 
+# Real dbSNP sites on chr19, each with its reference base and a made-up alternate
+real_snps <- function(n) {
+  sites <- as.data.frame(BSgenome::snpsByOverlaps(
+    SNPlocs.Hsapiens.dbSNP155.GRCh38::SNPlocs.Hsapiens.dbSNP155.GRCh38,
+    GenomicRanges::GRanges("19", IRanges::IRanges(44900000, 44901000))
+  ))
+  pos <- unique(sites$pos)[seq_len(n)]
+  ref <- as.character(BSgenome::getSeq(
+    BSgenome.Hsapiens.NCBI.GRCh38::BSgenome.Hsapiens.NCBI.GRCh38,
+    GenomicRanges::GRanges("19", IRanges::IRanges(pos, width = 1))
+  ))
+  data.frame(pos, ref, alt = unname(c(A = "G", G = "A", C = "T", T = "C")[ref]))
+}
+
 test_that("SNPs that match the genome aren't changed, and get rsIDs", {
   res <- munge(known())
   expect_equal(res$out$rsID, c("rs1421085", "rs429358", "rs7412")) # sorted by position
@@ -64,9 +78,16 @@ test_that("if EA is the reference allele, the alleles, BETA, Z, and EAF are swap
 })
 
 test_that("hg19 files are converted to GRCh38", {
-  res <- munge(with(KNOWN, sumstats(CHR, POS19, EA, NEA)))
+  # About half of these match GRCh38 by chance, so it takes more than a few SNPs
+  # to tell the builds apart
+  real <- real_snps(40)
+  res <- munge(rbind(
+    with(KNOWN, sumstats(CHR, POS19, EA, NEA)),
+    sumstats(19, real$pos + 503257, real$alt, real$ref)
+  ))
   expect_match(res$log, "uses hg19")
-  expect_equal(res$out$SNPID, c("16:53767042:T:C", "19:44908684:T:C", "19:44908822:C:T"))
+  expect_true(all(c("16:53767042:T:C", "19:44908684:T:C", "19:44908822:C:T") %in% res$out$SNPID))
+  expect_equal(nrow(res$out), 43)
 })
 
 test_that("a file on the reverse strand is an error, not an empty result", {
